@@ -420,13 +420,25 @@ def _teilaufgaben_formulare(klausur, aufgaben):
     formulare = {}
     for aufgabe in aufgaben:
         for teilaufgabe in aufgabe.teilaufgaben.all():
+            ausgewaehlte_ids = {thema.pk for thema in teilaufgabe.themen.all()}
             vorschlag = None
             if teilaufgabe.text:
+                # Nur noch nicht zugeordnete Themen vorschlagen (CLAUDE.md, Abschnitt
+                # Regelbasierte Vorschläge: Vorschläge sind anklickbare Chips, keine
+                # Zuordnung – bereits zugeordnete Themen gehören in die eigene Anzeige
+                # oben, nicht nochmal als Vorschlag).
+                themen_vorschlaege = [
+                    vorschlag_eintrag
+                    for vorschlag_eintrag in vorschlaege.schlage_themen_vor(
+                        teilaufgabe.text, themen
+                    )
+                    if vorschlag_eintrag["thema_id"] not in ausgewaehlte_ids
+                ]
                 vorschlag = {
                     "anforderungsbereich": vorschlaege.schlage_anforderungsbereich_vor(
                         teilaufgabe.text, operatoren
                     ),
-                    "themen": vorschlaege.schlage_themen_vor(teilaufgabe.text, themen),
+                    "themen": themen_vorschlaege,
                 }
             formulare[teilaufgabe.pk] = {
                 "form": TeilaufgabeKategorisierungForm(
@@ -434,7 +446,7 @@ def _teilaufgaben_formulare(klausur, aufgaben):
                     fach=klausur.fach,
                     auto_id=f"id_admin_ta_{teilaufgabe.pk}_%s",
                 ),
-                "ausgewaehlte_ids": {thema.pk for thema in teilaufgabe.themen.all()},
+                "ausgewaehlte_ids": ausgewaehlte_ids,
                 "vorschlag": vorschlag,
             }
     return formulare, _themenbaum(themen)

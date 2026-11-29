@@ -297,9 +297,14 @@ def _teilaufgabe_vorschlaege_aktualisieren(teilaufgabe, klausur) -> dict:
 
     operatoren = vorschlaege.lade_operatoren(klausur.fach.name)
     anforderungsbereich_vorschlag = vorschlaege.schlage_anforderungsbereich_vor(text, operatoren)
-    themen_vorschlaege = vorschlaege.schlage_themen_vor(
-        text, Thema.objects.filter(fach=klausur.fach)
-    )
+    ausgewaehlte_ids = {thema.pk for thema in teilaufgabe.themen.all()}
+    themen_vorschlaege = [
+        vorschlag_eintrag
+        for vorschlag_eintrag in vorschlaege.schlage_themen_vor(
+            text, Thema.objects.filter(fach=klausur.fach)
+        )
+        if vorschlag_eintrag["thema_id"] not in ausgewaehlte_ids
+    ]
 
     return {
         "teilaufgabe": teilaufgabe.pk,
@@ -574,13 +579,25 @@ def _teilaufgaben_panel_kontext(klausur) -> dict:
     teilaufgaben_daten = {}
     for aufgabe in aufgaben:
         for teilaufgabe in aufgabe.teilaufgaben.all():
+            ausgewaehlte_ids = {thema.pk for thema in teilaufgabe.themen.all()}
             vorschlag = None
             if teilaufgabe.text:
+                # Nur noch nicht zugeordnete Themen vorschlagen (CLAUDE.md, Abschnitt
+                # Regelbasierte Vorschläge: Vorschläge sind anklickbare Chips, keine
+                # Zuordnung – bereits zugeordnete Themen gehören in die eigene Anzeige
+                # oben, nicht nochmal als Vorschlag).
+                themen_vorschlaege = [
+                    vorschlag_eintrag
+                    for vorschlag_eintrag in vorschlaege.schlage_themen_vor(
+                        teilaufgabe.text, themen
+                    )
+                    if vorschlag_eintrag["thema_id"] not in ausgewaehlte_ids
+                ]
                 vorschlag = {
                     "anforderungsbereich": vorschlaege.schlage_anforderungsbereich_vor(
                         teilaufgabe.text, operatoren
                     ),
-                    "themen": vorschlaege.schlage_themen_vor(teilaufgabe.text, themen),
+                    "themen": themen_vorschlaege,
                 }
             teilaufgaben_daten[teilaufgabe.pk] = {
                 "form": TeilaufgabeDetailForm(
@@ -588,7 +605,7 @@ def _teilaufgaben_panel_kontext(klausur) -> dict:
                     fach=klausur.fach,
                     auto_id=f"id_teilaufgabe_{teilaufgabe.pk}_%s",
                 ),
-                "ausgewaehlte_ids": {thema.pk for thema in teilaufgabe.themen.all()},
+                "ausgewaehlte_ids": ausgewaehlte_ids,
                 "vorschlag": vorschlag,
             }
 

@@ -88,6 +88,23 @@ class TestThemenPflegeZugriff:
         assert response.status_code == 200
         assert "1a" in response.content.decode()
 
+    def test_zugeordnetes_thema_wird_angezeigt_und_nicht_erneut_vorgeschlagen(
+        self, admin_client, klausur_freigegeben, teilaufgabe, thema_a
+    ):
+        """Regression: Vorschlags-Chips wurden zuvor wie zugeordnete Themen angezeigt
+        und boten bereits zugeordnete Themen zusätzlich noch einmal als Vorschlag an."""
+        teilaufgabe.text = "Hier geht es um Thema A."
+        teilaufgabe.save(update_fields=["text"])
+
+        response = admin_client.get(
+            reverse("adminbereich:themen_pflege", args=[klausur_freigegeben.pk])
+        )
+
+        inhalt = response.content.decode()
+        assert "Noch keine Themen zugeordnet." not in inhalt
+        assert 'bg-slate-100 px-3 py-1 text-xs text-slate-700">Thema A</span>' in inhalt
+        assert f'data-toggelt-wert="{thema_a.pk}"' not in inhalt
+
     def test_fachfremde_klausur_liefert_404(self, admin_client, db):
         anderes_fach, _ = Fach.objects.get_or_create(kuerzel="D", defaults={"name": "Deutsch"})
         klausur = Klausur.objects.create(

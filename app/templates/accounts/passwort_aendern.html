@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+
+{% block title %}Passwort ändern{% endblock %}
+
+{% block content %}
+<h1 class="mb-6 text-xl font-semibold">Passwort ändern</h1>
+<form method="post" class="max-w-sm space-y-4">
+  {% csrf_token %}
+  {% include "includes/form_fields.html" %}
+  <button type="submit"
+          class="rounded-md bg-brand-dark px-4 py-2 text-sm font-medium text-white hover:bg-brand-dark/90">
+    Passwort ändern
+  </button>
+</form>
+{% endblock %}

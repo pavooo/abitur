@@ -4,13 +4,19 @@ from axes.helpers import get_client_ip_address
 from django.contrib import messages
 from django.contrib.auth import logout as auth_logout
 from django.contrib.auth.decorators import login_required
-from django.contrib.auth.views import LoginView
+from django.contrib.auth.mixins import LoginRequiredMixin
+from django.contrib.auth.views import LoginView, PasswordChangeView
 from django.shortcuts import redirect
-from django.urls import reverse
+from django.urls import reverse, reverse_lazy
 from django.views.generic import FormView, TemplateView
 
 from .decorators import sus_erforderlich
-from .forms import LehrkraftAuthenticationForm, LehrkraftRegistrierungForm, ZugangscodeLoginForm
+from .forms import (
+    LehrkraftAuthenticationForm,
+    LehrkraftPasswortAendernForm,
+    LehrkraftRegistrierungForm,
+    ZugangscodeLoginForm,
+)
 from .models import Zugangscode
 
 # Konstanter Platzhalter-Bezeichner für Axes bei der Code-Eingabe: verhindert,
@@ -87,6 +93,21 @@ class ZugangscodeLoginView(FormView):
         auth_logout(self.request)
         self.request.session["sus_zugangscode_id"] = zugangscode.pk
         return redirect(self.get_success_url())
+
+
+class PasswortAendernView(LoginRequiredMixin, PasswordChangeView):
+    """Passwort-Änderung im persönlichen Bereich (nur für Lehrkräfte – Schüler/innen
+    haben kein Konto, siehe CLAUDE.md, Abschnitt Rollen). `PasswordChangeView` hält die
+    Session dabei automatisch gültig (kein ungewolltes Abmelden nach dem Ändern)."""
+
+    template_name = "accounts/passwort_aendern.html"
+    form_class = LehrkraftPasswortAendernForm
+    success_url = reverse_lazy("accounts:passwort_aendern")
+
+    def form_valid(self, form):
+        response = super().form_valid(form)
+        messages.success(self.request, "Passwort erfolgreich geändert.")
+        return response
 
 
 @login_required

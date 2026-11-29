@@ -55,7 +55,17 @@
 
             <div>
               <span class="block text-sm font-medium text-slate-700">Themen</span>
+              {% if teilaufgabe.themen.all %}
+                <div class="mb-2 flex flex-wrap gap-2">
+                  {% for thema in teilaufgabe.themen.all %}
+                    <span class="rounded-full bg-slate-100 px-3 py-1 text-xs text-slate-700">{{ thema.name }}</span>
+                  {% endfor %}
+                </div>
+              {% else %}
+                <p class="mb-2 text-xs text-slate-500">Noch keine Themen zugeordnet.</p>
+              {% endif %}
               {% if daten.vorschlag.themen %}
+                <p class="mb-1 text-xs text-slate-500">Vorschläge (anklicken zum Hinzufügen):</p>
                 <div class="mb-2 flex flex-wrap gap-2">
                   {% for thema_vorschlag in daten.vorschlag.themen %}
                     <button type="button"

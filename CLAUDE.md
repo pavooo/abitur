@@ -119,6 +119,9 @@ docker/, docker-compose.yml, .env.example
 - Rate-Limiting bei Lehrkraft-Login und Code-Eingabe (django-axes).
 - Sichere Cookies, `SECURE_PROXY_SSL_HEADER`, HTTPS-only, HSTS. CSRF überall aktiv.
 - Keine personenbezogenen Daten von SuS.
+- Lehrkräfte können ihr Passwort im persönlichen Bereich selbst ändern (aktuelles
+  Passwort erforderlich, Session bleibt dabei gültig). SuS haben kein Konto und damit
+  keine Passwort-Verwaltung.
 
 ## Lehrkräfte und Zugangscodes löschen
 - Zusätzlich zu „Sperren“ gibt es „Endgültig löschen“ für Lehrkraft-Konten. Technisch eine

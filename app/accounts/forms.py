@@ -1,7 +1,7 @@
 from config.forms import TailwindFormMixin
 from django import forms
 from django.contrib.auth import password_validation
-from django.contrib.auth.forms import AuthenticationForm
+from django.contrib.auth.forms import AuthenticationForm, PasswordChangeForm
 from django.core.exceptions import ValidationError
 
 from .models import Lehrkraft
@@ -63,3 +63,9 @@ class LehrkraftRegistrierungForm(TailwindFormMixin, forms.ModelForm):
 
 class ZugangscodeLoginForm(TailwindFormMixin, forms.Form):
     code = forms.CharField(label="Zugangscode", max_length=64, strip=True)
+
+
+class LehrkraftPasswortAendernForm(TailwindFormMixin, PasswordChangeForm):
+    """Passwort-Änderung im persönlichen Bereich einer Lehrkraft. Erbt die eingebaute
+    Django-Validierung (aktuelles Passwort muss stimmen, neues Passwort muss den
+    Passwort-Regeln entsprechen und zweimal übereinstimmend eingegeben werden)."""
