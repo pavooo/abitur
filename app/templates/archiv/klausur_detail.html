@@ -27,39 +27,43 @@
   </div>
 </div>
 
-{% for aufgabe in aufgaben %}
-  <section class="mb-6 rounded-lg border border-slate-200 bg-white p-4">
-    <h2 class="font-semibold">
-      Aufgabe {{ aufgabe.nummer }}
-    </h2>
-    <p class="mt-1 text-xs text-slate-500">
-      {{ aufgabe.get_pruefungsteil_display }}
-      {% if aufgabe.aufgabenbereich != "keine_angabe" %} · {{ aufgabe.get_aufgabenbereich_display }}{% endif %}
-      {% if aufgabe.seite_von %}· Seite {{ aufgabe.seite_von }}{% if aufgabe.seite_bis != aufgabe.seite_von %}–{{ aufgabe.seite_bis }}{% endif %}{% endif %}
-    </p>
-    <ul class="mt-3 space-y-3">
-      {% for teilaufgabe in aufgabe.teilaufgaben.all %}
-        <li class="border-t border-slate-100 pt-3 text-sm">
-          <p class="font-medium">
-            {{ teilaufgabe.bezeichnung }}
-            {% if teilaufgabe.seite %}
-              <a href="{% url 'archiv:klausur_datei' klausur.pk 'pdf' %}#page={{ teilaufgabe.seite }}" target="_blank"
-                 class="ml-2 text-xs font-normal text-slate-500 hover:underline">Seite {{ teilaufgabe.seite }} im PDF</a>
-            {% endif %}
-            {% if teilaufgabe.punkte %}
-              <span class="ml-2 text-xs font-normal text-slate-500">({{ teilaufgabe.punkte }} Punkte)</span>
-            {% endif %}
-          </p>
-          <p class="mt-1 text-slate-700">{{ teilaufgabe.text }}</p>
-          <p class="mt-1 text-xs text-slate-500">
-            {% if teilaufgabe.anforderungsbereich %}Anforderungsbereich {{ teilaufgabe.anforderungsbereich }}{% endif %}
-            {% if teilaufgabe.themen.all %}
-              · {% for thema in teilaufgabe.themen.all %}{{ thema.name }}{% if not forloop.last %}, {% endif %}{% endfor %}
-            {% endif %}
-          </p>
-        </li>
-      {% endfor %}
-    </ul>
-  </section>
-{% endfor %}
+<div class="grid gap-5 sm:grid-cols-2">
+  {% for aufgabe in aufgaben %}
+    <section class="flex flex-col rounded-xl border border-slate-200 bg-white shadow-sm">
+      <header class="rounded-t-xl border-b border-slate-100 bg-brand-dark/5 px-4 py-3">
+        <h2 class="font-semibold text-brand-dark">
+          Aufgabe {{ aufgabe.nummer }}
+        </h2>
+        <p class="mt-1 text-xs text-slate-500">
+          {{ aufgabe.get_pruefungsteil_display }}
+          {% if aufgabe.aufgabenbereich != "keine_angabe" %} · {{ aufgabe.get_aufgabenbereich_display }}{% endif %}
+          {% if aufgabe.seite_von %}· Seite {{ aufgabe.seite_von }}{% if aufgabe.seite_bis != aufgabe.seite_von %}–{{ aufgabe.seite_bis }}{% endif %}{% endif %}
+        </p>
+      </header>
+      <ul class="flex-1 space-y-3 p-4">
+        {% for teilaufgabe in aufgabe.teilaufgaben.all %}
+          <li class="border-t border-slate-100 pt-3 text-sm first:border-t-0 first:pt-0">
+            <p class="font-medium">
+              {{ teilaufgabe.bezeichnung }}
+              {% if teilaufgabe.seite %}
+                <a href="{% url 'archiv:klausur_datei' klausur.pk 'pdf' %}#page={{ teilaufgabe.seite }}" target="_blank"
+                   class="ml-2 text-xs font-normal text-brand-blue hover:underline">Seite {{ teilaufgabe.seite }} im PDF</a>
+              {% endif %}
+              {% if teilaufgabe.punkte %}
+                <span class="ml-2 text-xs font-normal text-slate-500">({{ teilaufgabe.punkte }} Punkte)</span>
+              {% endif %}
+            </p>
+            <p class="mt-1 text-slate-700">{{ teilaufgabe.text }}</p>
+            <p class="mt-1 text-xs text-slate-500">
+              {% if teilaufgabe.anforderungsbereich %}Anforderungsbereich {{ teilaufgabe.anforderungsbereich }}{% endif %}
+              {% if teilaufgabe.themen.all %}
+                · {% for thema in teilaufgabe.themen.all %}{{ thema.name }}{% if not forloop.last %}, {% endif %}{% endfor %}
+              {% endif %}
+            </p>
+          </li>
+        {% endfor %}
+      </ul>
+    </section>
+  {% endfor %}
+</div>
 {% endblock %}
