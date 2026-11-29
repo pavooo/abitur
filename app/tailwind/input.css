@@ -6,3 +6,12 @@
   --color-brand-pink: #d4004b;
   --color-brand-bg: #f6f3ee;
 }
+
+@layer components {
+  /* Adminbereich-Seitennavigation (templates/adminbereich/base.html): auf schmalen
+     Bildschirmen umbrechende Pillen statt einer langen vertikalen Liste, ab `sm:`
+     wieder die klassische vertikale Seitenleiste. */
+  .nav-admin-link {
+    @apply rounded-full border border-slate-200 px-3 py-1 hover:bg-brand-blue/10 sm:block sm:rounded sm:border-0 sm:px-3 sm:py-2;
+  }
+}

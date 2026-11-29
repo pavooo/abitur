@@ -11,6 +11,7 @@
   <script src="{% static 'katex/auto-render.min.js' %}" defer></script>
   <script src="{% static 'js/mathe-rendering.js' %}" defer></script>
   <script src="{% static 'js/copy-to-clipboard.js' %}" defer></script>
+  <script src="{% static 'js/konto_menue.js' %}" defer></script>
 </head>
 <body class="min-h-screen bg-brand-bg text-slate-900">
   {% if nachschreibmodus_aktiv %}
@@ -25,31 +26,50 @@
   {% endif %}
 
   <header class="bg-brand-dark text-white">
-    <div class="mx-auto flex max-w-4xl items-center justify-between px-4 py-3">
-      <a href="{% url 'accounts:login_waehlen' %}" class="font-semibold">Abiturklausuren-Archiv</a>
+    <div class="mx-auto flex max-w-4xl items-center justify-between gap-4 px-4 py-2.5">
+      <a href="{% url 'accounts:login_waehlen' %}" class="shrink-0 text-sm font-semibold">Abiturklausuren-Archiv</a>
       <nav class="flex items-center gap-4 text-sm">
         {% if request.user.is_authenticated or request.sus_zugangscode %}
           <a href="{% url 'archiv:suche' %}" class="hover:underline">Suche</a>
           <a href="{% url 'archiv:themenbrowser' %}" class="hover:underline">Themen</a>
         {% endif %}
         {% if request.user.is_authenticated %}
-          <span>{{ request.user.email }}</span>
-          <a href="{% url 'editor:meine_klausuren' %}" class="hover:underline">Meine Klausuren</a>
-          <a href="{% url 'accounts:passwort_aendern' %}" class="hover:underline">Passwort ändern</a>
-          {% if not nachschreibmodus_aktiv %}
-            <form method="post" action="{% url 'archiv:nachschreibmodus_umschalten' %}" class="inline">
-              {% csrf_token %}
-              <input type="hidden" name="weiter_zu" value="{{ request.get_full_path }}">
-              <button type="submit" class="hover:underline">Nachschreibklausuren anzeigen</button>
-            </form>
-          {% endif %}
           {% if request.user.ist_admin %}
-            <a href="{% url 'adminbereich:dashboard' %}" class="hover:underline">Adminbereich</a>
+            <a href="{% url 'adminbereich:dashboard' %}" class="hidden hover:underline sm:inline">Adminbereich</a>
           {% endif %}
-          <form method="post" action="{% url 'accounts:logout' %}" class="inline">
-            {% csrf_token %}
-            <button type="submit" class="hover:underline">Abmelden</button>
-          </form>
+          <div class="relative" data-konto-menue>
+            <button type="button" data-konto-menue-trigger
+                    class="flex items-center gap-1.5 rounded px-1.5 py-1 hover:bg-white/10" aria-haspopup="true" aria-expanded="false">
+              <span class="hidden items-center gap-1 sm:flex">
+                {{ request.user.email }}
+                <svg class="size-4" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                  <path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clip-rule="evenodd" />
+                </svg>
+              </span>
+              <svg class="size-5 sm:hidden" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                <path fill-rule="evenodd" d="M3 5a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zm0 5a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zm0 5a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1z" clip-rule="evenodd" />
+              </svg>
+              <span class="sr-only">Konto-Menü</span>
+            </button>
+            <div data-konto-menue-panel
+                 class="absolute right-0 z-10 mt-2 hidden w-56 rounded-lg border border-slate-200 bg-white py-1 text-sm text-slate-700 shadow-lg">
+              <p class="truncate px-4 py-2 text-xs text-slate-500 sm:hidden">{{ request.user.email }}</p>
+              <a href="{% url 'adminbereich:dashboard' %}" class="block px-4 py-2 hover:bg-brand-blue/10 sm:hidden">Adminbereich</a>
+              <a href="{% url 'editor:meine_klausuren' %}" class="block px-4 py-2 hover:bg-brand-blue/10">Meine Klausuren</a>
+              <a href="{% url 'accounts:passwort_aendern' %}" class="block px-4 py-2 hover:bg-brand-blue/10">Passwort ändern</a>
+              {% if not nachschreibmodus_aktiv %}
+                <form method="post" action="{% url 'archiv:nachschreibmodus_umschalten' %}">
+                  {% csrf_token %}
+                  <input type="hidden" name="weiter_zu" value="{{ request.get_full_path }}">
+                  <button type="submit" class="block w-full px-4 py-2 text-left hover:bg-brand-blue/10">Nachschreibklausuren anzeigen</button>
+                </form>
+              {% endif %}
+              <form method="post" action="{% url 'accounts:logout' %}" class="border-t border-slate-100">
+                {% csrf_token %}
+                <button type="submit" class="block w-full px-4 py-2 text-left hover:bg-brand-blue/10">Abmelden</button>
+              </form>
+            </div>
+          </div>
         {% elif request.sus_zugangscode %}
           <span>{{ request.sus_zugangscode.fach.name }}</span>
           <form method="post" action="{% url 'accounts:logout' %}" class="inline">

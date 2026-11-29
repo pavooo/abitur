@@ -1,21 +1,21 @@
 {% extends "base.html" %}
 
 {% block content %}
-<div class="grid gap-8 sm:grid-cols-[180px_1fr]">
-  <nav class="space-y-1 text-sm">
-    <a href="{% url 'adminbereich:dashboard' %}" class="block rounded px-3 py-2 hover:bg-brand-blue/10">Dashboard</a>
-    <a href="{% url 'adminbereich:lehrkraft_liste' %}" class="block rounded px-3 py-2 hover:bg-brand-blue/10">Lehrkräfte</a>
-    <a href="{% url 'adminbereich:fach_liste' %}" class="block rounded px-3 py-2 hover:bg-brand-blue/10">Fächer</a>
-    <a href="{% url 'adminbereich:zugangscode_liste' %}" class="block rounded px-3 py-2 hover:bg-brand-blue/10">Zugangscodes</a>
-    <a href="{% url 'adminbereich:freigabe_liste' %}" class="block rounded px-3 py-2 hover:bg-brand-blue/10">Zur Freigabe</a>
-    <a href="{% url 'adminbereich:klausur_liste' %}" class="block rounded px-3 py-2 hover:bg-brand-blue/10">Klausuren</a>
-    <a href="{% url 'adminbereich:import_hochladen' %}" class="block rounded px-3 py-2 hover:bg-brand-blue/10">Import</a>
-    <a href="{% url 'adminbereich:import_protokoll_liste' %}" class="block rounded px-3 py-2 hover:bg-brand-blue/10">Import-Protokoll</a>
-    <a href="{% url 'adminbereich:nachschreib_protokoll_liste' %}" class="block rounded px-3 py-2 hover:bg-brand-blue/10">Nachschreib-Zugriffe</a>
-    <a href="{% url 'adminbereich:aenderungsprotokoll_liste' %}" class="block rounded px-3 py-2 hover:bg-brand-blue/10">Änderungsprotokoll</a>
-    <a href="{% url 'adminbereich:loeschprotokoll_liste' %}" class="block rounded px-3 py-2 hover:bg-brand-blue/10">Löschprotokoll</a>
+<div class="grid gap-6 sm:grid-cols-[180px_1fr] sm:gap-8">
+  <nav class="flex flex-wrap gap-1.5 text-sm sm:block sm:flex-nowrap sm:gap-0 sm:space-y-1">
+    <a href="{% url 'adminbereich:dashboard' %}" class="nav-admin-link">Dashboard</a>
+    <a href="{% url 'adminbereich:lehrkraft_liste' %}" class="nav-admin-link">Lehrkräfte</a>
+    <a href="{% url 'adminbereich:fach_liste' %}" class="nav-admin-link">Fächer</a>
+    <a href="{% url 'adminbereich:zugangscode_liste' %}" class="nav-admin-link">Zugangscodes</a>
+    <a href="{% url 'adminbereich:freigabe_liste' %}" class="nav-admin-link">Zur Freigabe</a>
+    <a href="{% url 'adminbereich:klausur_liste' %}" class="nav-admin-link">Klausuren</a>
+    <a href="{% url 'adminbereich:import_hochladen' %}" class="nav-admin-link">Import</a>
+    <a href="{% url 'adminbereich:import_protokoll_liste' %}" class="nav-admin-link">Import-Protokoll</a>
+    <a href="{% url 'adminbereich:nachschreib_protokoll_liste' %}" class="nav-admin-link">Nachschreib-Zugriffe</a>
+    <a href="{% url 'adminbereich:aenderungsprotokoll_liste' %}" class="nav-admin-link">Änderungsprotokoll</a>
+    <a href="{% url 'adminbereich:loeschprotokoll_liste' %}" class="nav-admin-link">Löschprotokoll</a>
   </nav>
-  <div>
+  <div class="min-w-0">
     {% block admin_content %}{% endblock %}
   </div>
 </div>
