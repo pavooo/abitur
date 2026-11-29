@@ -243,6 +243,21 @@ class TestLehrkraftSessionMiddleware:
         assert response.status_code == 302
         assert not response.wsgi_request.user.is_authenticated
 
+    def test_session_endet_wenn_lehrkraft_endgueltig_geloescht_wird(self, client):
+        """Lehrkräfte und Zugangscodes löschen (CLAUDE.md): `status` `geloescht`
+        beendet die Session über dieselbe, unveränderte Middleware wie `gesperrt` –
+        sie prüft bereits „Status ≠ aktiv“."""
+        lehrkraft = Lehrkraft.objects.create_user(
+            email="aktiv@schule.de", password="s3hrGeheim!", status=Lehrkraft.Status.AKTIV
+        )
+        client.force_login(lehrkraft)
+
+        lehrkraft.endgueltig_loeschen()
+
+        response = client.get(reverse("accounts:lehrkraft_startseite"))
+        assert response.status_code == 302
+        assert not response.wsgi_request.user.is_authenticated
+
 
 @pytest.mark.django_db
 class TestSusSessionMiddleware:
@@ -253,6 +268,19 @@ class TestSusSessionMiddleware:
 
         zugangscode.gesperrt = True
         zugangscode.save()
+
+        client.get(reverse("accounts:sus_startseite"))
+        assert "sus_zugangscode_id" not in client.session
+
+    def test_session_endet_wenn_code_endgueltig_geloescht_wird(self, client, gueltiger_code):
+        """Lehrkräfte und Zugangscodes löschen (CLAUDE.md): nach dem Löschen existiert
+        der Zugangscode einfach nicht mehr – dieselbe Prüfung wie bei Sperrung/Ablauf
+        beendet die Session, ohne dass die Middleware dafür geändert werden muss."""
+        zugangscode, klartext_code = gueltiger_code
+        client.post(reverse("accounts:code_login"), {"code": klartext_code})
+        assert "sus_zugangscode_id" in client.session
+
+        zugangscode.delete()
 
         client.get(reverse("accounts:sus_startseite"))
         assert "sus_zugangscode_id" not in client.session

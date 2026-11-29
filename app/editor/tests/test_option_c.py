@@ -52,7 +52,6 @@ def klausur(fach, lehrkraft_client):
         jahr=2024,
         kursart=Klausur.Kursart.LK,
         termin=Klausur.Termin.HAUPTTERMIN,
-        variante="A",
         titel="Analysis – Prüfungsteil B",
         hilfsmittel=Klausur.Hilfsmittel.TR,
         pdf=_pdf_upload(),
@@ -106,7 +105,6 @@ class TestValidiere:
             jahr=klausur.jahr,
             kursart=klausur.kursart,
             termin=klausur.termin,
-            variante=klausur.variante,
             titel=klausur.titel,
             hilfsmittel=klausur.hilfsmittel,
         )
@@ -223,7 +221,6 @@ class TestOptionCView:
             jahr=2025,
             kursart=Klausur.Kursart.LK,
             termin=Klausur.Termin.HAUPTTERMIN,
-            variante="x",
             titel="Fremd",
             hilfsmittel=Klausur.Hilfsmittel.TR,
             pdf=_pdf_upload(),

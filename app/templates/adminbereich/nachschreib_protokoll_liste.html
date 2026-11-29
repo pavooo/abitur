@@ -16,7 +16,7 @@
     {% for zugriff in zugriffe %}
       <tr class="border-t border-slate-100">
         <td class="px-4 py-2">{{ zugriff.zeitpunkt }}</td>
-        <td class="px-4 py-2">{{ zugriff.lehrkraft.email }}</td>
+        <td class="px-4 py-2">{{ zugriff.lehrkraft.anzeigename }}</td>
         <td class="px-4 py-2">
           {{ zugriff.klausur.titel }}
           ({{ zugriff.klausur.fach.kuerzel }} {{ zugriff.klausur.jahr }} {{ zugriff.klausur.kursart }})

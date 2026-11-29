@@ -1,0 +1,43 @@
+{% extends "adminbereich/base.html" %}
+
+{% block title %}Endgültig löschen – {{ lehrkraft.anzeigename }}{% endblock %}
+
+{% block admin_content %}
+<h1 class="mb-6 text-xl font-semibold text-red-700">Lehrkraft-Konto endgültig löschen</h1>
+
+<div class="mb-6 rounded-md border border-red-200 bg-red-50 p-4 text-sm text-slate-700">
+  <p class="mb-2">
+    Dies anonymisiert das Konto <strong>{{ lehrkraft.email }}</strong> endgültig:
+    E-Mail-Adresse und Name werden entfernt, das Passwort ungültig gemacht. Eine Rückkehr
+    aus diesem Zustand ist nicht möglich.
+  </p>
+  <ul class="list-disc space-y-1 pl-5">
+    <li>
+      Freigegebene Klausuren ({{ freigegebene_anzahl }}) bleiben erhalten; „Ersteller“ zeigt
+      danach „gelöschte Lehrkraft #{{ lehrkraft.pk }}“ statt der E-Mail-Adresse.
+    </li>
+    {% if unfertige %}
+      <li>
+        Entwürfe, eingereichte und abgelehnte Klausuren ({{ unfertige|length }}) müssen
+        unten entweder an einen Admin übertragen oder mitgelöscht werden (inkl. Dateien):
+        <ul class="mt-1 list-disc space-y-1 pl-5 text-xs text-slate-600">
+          {% for klausur in unfertige %}
+            <li>{{ klausur.titel }} ({{ klausur.fach.kuerzel }}, {{ klausur.get_status_display }})</li>
+          {% endfor %}
+        </ul>
+      </li>
+    {% endif %}
+  </ul>
+</div>
+
+<form method="post" class="max-w-lg space-y-4">
+  {% csrf_token %}
+  {% include "includes/form_fields.html" %}
+  <button type="submit" class="rounded-md bg-red-700 px-4 py-2 text-sm font-medium text-white hover:bg-red-800">
+    Endgültig löschen
+  </button>
+  <a href="{% url 'adminbereich:lehrkraft_detail' lehrkraft.pk %}" class="ml-2 text-sm text-slate-600 underline">
+    Abbrechen
+  </a>
+</form>
+{% endblock %}

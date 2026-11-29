@@ -42,7 +42,6 @@ def _metadaten(fach, **overrides):
         "jahr": 2025,
         "kursart": Klausur.Kursart.LK,
         "termin": Klausur.Termin.HAUPTTERMIN,
-        "variante": "A",
         "hilfsmittel": Klausur.Hilfsmittel.TR,
         "titel": "Analysis",
     }
@@ -76,7 +75,6 @@ class TestSchritt1Metadaten:
             jahr=2025,
             kursart=Klausur.Kursart.LK,
             termin=Klausur.Termin.HAUPTTERMIN,
-            variante="A",
             titel="Bestehend",
             hilfsmittel=Klausur.Hilfsmittel.TR,
             pdf=_pdf_upload(),
@@ -130,7 +128,10 @@ class TestSchritt1Metadaten:
 
 
 @pytest.mark.django_db
-class TestSchritt2Pdf:
+class TestSchritt2Dateien:
+    """Mehrdatei-Upload in Schritt 2 (CLAUDE.md, Abschnitt Mehrdatei-Upload): der
+    einfache Einzeldatei-Fall ist hier nur der Spezialfall `dateien=[eine Datei]`."""
+
     def _entwurf(self, fach, lehrkraft, **overrides):
         daten = {
             "fach": fach,
@@ -148,44 +149,89 @@ class TestSchritt2Pdf:
     def test_pdf_ist_pflicht_wenn_noch_keines_hochgeladen(self, lehrkraft_client, fach):
         klausur = self._entwurf(fach, lehrkraft_client.lehrkraft)
 
-        response = lehrkraft_client.post(reverse("editor:schritt2", args=[klausur.pk]), {})
+        response = lehrkraft_client.get(reverse("editor:schritt2", args=[klausur.pk]))
 
         assert response.status_code == 200
-        assert "Pflicht" in response.content.decode()
+        assert "Mindestens eine Datei" in response.content.decode()
 
-    def test_gueltige_pdf_wird_gespeichert_und_bleibt_auf_schritt2(self, lehrkraft_client, fach):
+    def test_gueltige_datei_wird_als_gesamt_pdf_gespeichert(self, lehrkraft_client, fach):
         klausur = self._entwurf(fach, lehrkraft_client.lehrkraft)
 
         response = lehrkraft_client.post(
-            reverse("editor:schritt2", args=[klausur.pk]), {"pdf": _pdf_upload()}
+            reverse("editor:dateien_hochladen", args=[klausur.pk, "pdf"]),
+            {"dateien": [_pdf_upload()]},
         )
 
         klausur.refresh_from_db()
         assert klausur.pdf
         assert response.status_code == 302
         assert response.url == reverse("editor:schritt2", args=[klausur.pk])
+        teildateien = klausur.pdf_teildateien.filter(zielfeld="pdf")
+        assert teildateien.count() == 1
+        assert teildateien.get().original_dateiname == "klausur.pdf"
 
-    def test_ungueltige_pdf_wird_abgelehnt(self, lehrkraft_client, fach):
+    def test_ungueltige_datei_wird_abgelehnt(self, lehrkraft_client, fach):
         klausur = self._entwurf(fach, lehrkraft_client.lehrkraft)
         kaputte_datei = SimpleUploadedFile(
             "klausur.pdf", b"Kein PDF", content_type="application/pdf"
         )
 
         response = lehrkraft_client.post(
-            reverse("editor:schritt2", args=[klausur.pk]), {"pdf": kaputte_datei}
+            reverse("editor:dateien_hochladen", args=[klausur.pk, "pdf"]),
+            {"dateien": [kaputte_datei]},
         )
 
         klausur.refresh_from_db()
         assert not klausur.pdf
-        assert response.status_code == 200
-
-    def test_erneuter_aufruf_ohne_neue_datei_behaelt_vorhandenes_pdf(self, lehrkraft_client, fach):
-        klausur = self._entwurf(fach, lehrkraft_client.lehrkraft, pdf=_pdf_upload())
-
-        response = lehrkraft_client.post(reverse("editor:schritt2", args=[klausur.pk]), {})
-
         assert response.status_code == 302
-        assert response.url == reverse("editor:schritt2", args=[klausur.pk])
+
+    def test_mehrere_dateien_werden_in_reihenfolge_zusammengefuehrt(self, lehrkraft_client, fach):
+        klausur = self._entwurf(fach, lehrkraft_client.lehrkraft)
+
+        lehrkraft_client.post(
+            reverse("editor:dateien_hochladen", args=[klausur.pk, "pdf"]),
+            {"dateien": [_pdf_upload("a.pdf", seiten=2), _pdf_upload("b.pdf", seiten=3)]},
+        )
+
+        klausur.refresh_from_db()
+        dokument = pymupdf.open(stream=klausur.pdf.read(), filetype="pdf")
+        try:
+            assert dokument.page_count == 5
+        finally:
+            dokument.close()
+        namen = list(
+            klausur.pdf_teildateien.filter(zielfeld="pdf")
+            .order_by("reihenfolge")
+            .values_list("original_dateiname", flat=True)
+        )
+        assert namen == ["a.pdf", "b.pdf"]
+
+    def test_weitere_datei_wird_angehaengt_ohne_bestehende_zu_ersetzen(
+        self, lehrkraft_client, fach
+    ):
+        klausur = self._entwurf(fach, lehrkraft_client.lehrkraft)
+        lehrkraft_client.post(
+            reverse("editor:dateien_hochladen", args=[klausur.pk, "pdf"]),
+            {"dateien": [_pdf_upload("a.pdf", seiten=2)]},
+        )
+
+        lehrkraft_client.post(
+            reverse("editor:dateien_hochladen", args=[klausur.pk, "pdf"]),
+            {"dateien": [_pdf_upload("b.pdf", seiten=1)]},
+        )
+
+        klausur.refresh_from_db()
+        namen = list(
+            klausur.pdf_teildateien.filter(zielfeld="pdf")
+            .order_by("reihenfolge")
+            .values_list("original_dateiname", flat=True)
+        )
+        assert namen == ["a.pdf", "b.pdf"]
+        dokument = pymupdf.open(stream=klausur.pdf.read(), filetype="pdf")
+        try:
+            assert dokument.page_count == 3
+        finally:
+            dokument.close()
 
 
 @pytest.mark.django_db

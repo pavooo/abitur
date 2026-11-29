@@ -77,15 +77,13 @@ class TestAufgabeErstellenUndLoeschen:
             reverse("editor:aufgabe_erstellen", args=[klausur.pk]),
             {
                 "nummer": 1,
-                "kontext": "Bakterienwachstum",
                 "pruefungsteil": Aufgabe.Pruefungsteil.MIT_HILFSMITTELN,
                 "aufgabenbereich": Aufgabe.Aufgabenbereich.PFLICHT,
             },
         )
 
         assert response.status_code == 200
-        aufgabe = Aufgabe.objects.get(klausur=klausur, nummer=1)
-        assert aufgabe.kontext == "Bakterienwachstum"
+        assert Aufgabe.objects.filter(klausur=klausur, nummer=1).exists()
 
     def test_doppelte_nummer_schlaegt_fehl(self, lehrkraft_client, klausur):
         _erstelle_aufgabe(klausur, nummer=1)
@@ -121,9 +119,8 @@ class TestAufgabeErstellenUndLoeschen:
             jahr=2025,
             kursart=Klausur.Kursart.LK,
             termin=Klausur.Termin.HAUPTTERMIN,
-            variante="fremd",
             titel="Fremd",
-            hilfsmittel=Klausur.Hilfsmittel.TR,
+            hilfsmittel=Klausur.Hilfsmittel.CAS,
             pdf=_pdf_upload(),
             status=Klausur.Status.ENTWURF,
             ersteller=andere_lehrkraft,
@@ -215,9 +212,8 @@ class TestBereichErstellenAktualisierenLoeschen:
             jahr=2025,
             kursart=Klausur.Kursart.LK,
             termin=Klausur.Termin.HAUPTTERMIN,
-            variante="fremd2",
             titel="Fremd",
-            hilfsmittel=Klausur.Hilfsmittel.TR,
+            hilfsmittel=Klausur.Hilfsmittel.CAS,
             pdf=_pdf_upload(),
             status=Klausur.Status.ENTWURF,
             ersteller=andere_lehrkraft,

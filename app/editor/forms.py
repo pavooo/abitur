@@ -14,7 +14,7 @@ class MetadatenForm(TailwindFormMixin, forms.ModelForm):
 
     class Meta:
         model = Klausur
-        fields = ["fach", "jahr", "kursart", "termin", "variante", "hilfsmittel", "titel"]
+        fields = ["fach", "jahr", "kursart", "termin", "hilfsmittel", "titel"]
 
     def __init__(self, *args, lehrkraft, **kwargs):
         super().__init__(*args, **kwargs)
@@ -22,7 +22,7 @@ class MetadatenForm(TailwindFormMixin, forms.ModelForm):
 
     def clean(self):
         cleaned = super().clean()
-        schluessel_felder = ("fach", "jahr", "kursart", "termin")
+        schluessel_felder = ("fach", "jahr", "kursart", "termin", "hilfsmittel")
         if not all(cleaned.get(feld) for feld in schluessel_felder):
             return cleaned
 
@@ -31,14 +31,14 @@ class MetadatenForm(TailwindFormMixin, forms.ModelForm):
             jahr=cleaned["jahr"],
             kursart=cleaned["kursart"],
             termin=cleaned["termin"],
-            variante=cleaned.get("variante", ""),
+            hilfsmittel=cleaned["hilfsmittel"],
         )
         if self.instance.pk:
             bestehende = bestehende.exclude(pk=self.instance.pk)
         if bestehende.exists():
             raise forms.ValidationError(
                 "Achtung: Für diese Kombination aus Fach, Jahr, Kursart, Termin und "
-                "Variante existiert bereits eine Klausur."
+                "Hilfsmittel existiert bereits eine Klausur."
             )
         return cleaned
 
@@ -53,7 +53,7 @@ class AufgabeForm(TailwindFormMixin, forms.ModelForm):
 
     class Meta:
         model = Aufgabe
-        fields = ["nummer", "kontext", "pruefungsteil", "aufgabenbereich"]
+        fields = ["nummer", "pruefungsteil", "aufgabenbereich"]
 
     def __init__(self, *args, klausur, **kwargs):
         super().__init__(*args, **kwargs)
@@ -137,35 +137,42 @@ class TeilaufgabeDetailForm(TailwindFormMixin, forms.ModelForm):
         return instance
 
 
-class PdfUploadForm(TailwindFormMixin, forms.Form):
-    pdf = forms.FileField(label="Klausur-PDF", required=False)
-    erwartungshorizont_pdf = forms.FileField(
-        label="Erwartungshorizont-PDF (optional)", required=False
-    )
+class MultipleFileInput(forms.ClearableFileInput):
+    allow_multiple_selected = True
 
-    def __init__(self, *args, hat_bereits_pdf=False, **kwargs):
+
+class MultipleFileField(forms.FileField):
+    """Standard-Django-Rezept für ein `FileField`, das mehrere Dateien aus einem
+    einzigen `<input multiple>` entgegennimmt (siehe CLAUDE.md, Abschnitt
+    Mehrdatei-Upload) – ein normales `forms.FileField` validiert nur eine Datei."""
+
+    def __init__(self, *args, **kwargs):
+        kwargs.setdefault("widget", MultipleFileInput())
         super().__init__(*args, **kwargs)
-        self._hat_bereits_pdf = hat_bereits_pdf
 
-    def clean_pdf(self):
-        datei = self.cleaned_data.get("pdf")
-        if datei is None:
-            if not self._hat_bereits_pdf:
-                raise forms.ValidationError("Das Klausur-PDF ist Pflicht.")
-            return None
-        self._pruefe(datei)
-        return datei
+    def clean(self, data, initial=None):
+        einzel_clean = super().clean
+        if isinstance(data, (list, tuple)):
+            return [einzel_clean(d, initial) for d in data]
+        return einzel_clean(data, initial)
 
-    def clean_erwartungshorizont_pdf(self):
-        datei = self.cleaned_data.get("erwartungshorizont_pdf")
-        if datei is None:
-            return None
-        self._pruefe(datei)
-        return datei
 
-    @staticmethod
-    def _pruefe(datei):
-        try:
-            pdf_sicherheit.pruefe_pdf(datei)
-        except pdf_sicherheit.PdfPruefungFehler as exc:
-            raise forms.ValidationError(str(exc)) from exc
+class DateiUploadForm(TailwindFormMixin, forms.Form):
+    """Für den Mehrdatei-Upload in Schritt 2 (CLAUDE.md, Abschnitt Mehrdatei-Upload):
+    jede Einzeldatei durchläuft nur die Format-Prüfung. Größen- und Seitenlimit gelten
+    erst für das zusammengeführte Gesamt-PDF und werden daher nicht hier, sondern beim
+    tatsächlichen Hinzufügen in `editor/views.py` geprüft (dort ist die Zahl der
+    bereits vorhandenen Teildateien bekannt)."""
+
+    dateien = MultipleFileField(label="PDF-Dateien")
+
+    def clean_dateien(self):
+        dateien = self.cleaned_data["dateien"]
+        if not dateien:
+            raise forms.ValidationError("Bitte mindestens eine Datei auswählen.")
+        for datei in dateien:
+            try:
+                pdf_sicherheit.pruefe_pdf_format(datei)
+            except pdf_sicherheit.PdfPruefungFehler as exc:
+                raise forms.ValidationError(f"{datei.name}: {exc}") from exc
+        return dateien

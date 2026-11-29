@@ -17,7 +17,7 @@
   <tbody>
     {% for lehrkraft in lehrkraefte %}
       <tr class="border-t border-slate-100">
-        <td class="px-4 py-2">{{ lehrkraft.email }}</td>
+        <td class="px-4 py-2">{{ lehrkraft.anzeigename }}</td>
         <td class="px-4 py-2">{{ lehrkraft.get_status_display }}</td>
         <td class="px-4 py-2">{% if lehrkraft.ist_admin %}Ja{% else %}Nein{% endif %}</td>
         <td class="px-4 py-2">

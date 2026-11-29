@@ -111,7 +111,6 @@ class TestHilfsmittelUndJahrFilter:
             jahr=2024,
             kursart=Klausur.Kursart.LK,
             termin=Klausur.Termin.HAUPTTERMIN,
-            variante="TR",
             titel="TR-Klausur",
             hilfsmittel=Klausur.Hilfsmittel.TR,
             pdf=dummy_pdf("tr.pdf"),
@@ -154,7 +153,6 @@ class TestHilfsmittelUndJahrFilter:
                 jahr=jahr,
                 kursart=Klausur.Kursart.LK,
                 termin=Klausur.Termin.HAUPTTERMIN,
-                variante=str(jahr),
                 titel=f"Klausur {jahr}",
                 hilfsmittel=Klausur.Hilfsmittel.CAS,
                 pdf=dummy_pdf(f"{jahr}.pdf"),
@@ -205,6 +203,77 @@ class TestThemenbrowserNachschreibPflicht:
         )
 
         assert klausur_haupttermin in _klausuren_aus_seite(response)
+
+
+@pytest.mark.django_db
+class TestThemenbrowserKopfbereich:
+    """Brotkrumenpfad, Trefferzahl und „Auswahl aufheben“ (CLAUDE.md, Abschnitt
+    Suche → Themenbrowser)."""
+
+    def test_ohne_auswahl_kein_kopfbereich(self, lehrkraft_client_factory, fach_mathe):
+        lehrkraft_client = lehrkraft_client_factory(faecher=[fach_mathe])
+        response = lehrkraft_client.get(reverse("archiv:themenbrowser"))
+
+        assert response.context["breadcrumb"] == ""
+        assert "Thema auswählen" in response.content.decode()
+        assert "Auswahl aufheben" not in response.content.decode()
+
+    def test_breadcrumb_zeigt_vollstaendigen_pfad(
+        self, lehrkraft_client_factory, fach_mathe, thema_eltern, thema_wendepunkt
+    ):
+        lehrkraft_client = lehrkraft_client_factory(faecher=[fach_mathe])
+        response = lehrkraft_client.get(
+            reverse("archiv:themenbrowser"), {"thema": thema_wendepunkt.kennung}
+        )
+
+        assert response.context["breadcrumb"] == "Analysis › Wendepunkte"
+        assert "Analysis › Wendepunkte" in response.content.decode()
+        assert "Auswahl aufheben" in response.content.decode()
+
+    def test_trefferzahl_zaehlt_teilaufgaben_nicht_klausuren(
+        self, lehrkraft_client_factory, fach_mathe, klausur_haupttermin, thema_wendepunkt
+    ):
+        aufgabe = erstelle_aufgabe(klausur_haupttermin)
+        ta_1 = erstelle_teilaufgabe(aufgabe, bezeichnung="1a")
+        ta_2 = erstelle_teilaufgabe(aufgabe, bezeichnung="1b")
+        ta_1.themen.add(thema_wendepunkt)
+        ta_2.themen.add(thema_wendepunkt)
+
+        lehrkraft_client = lehrkraft_client_factory(faecher=[fach_mathe])
+        response = lehrkraft_client.get(
+            reverse("archiv:themenbrowser"), {"thema": thema_wendepunkt.kennung}
+        )
+
+        assert response.context["trefferzahl"] == 2
+        assert "2 Treffer" in response.content.decode()
+
+    def test_sus_zaehlt_keine_nachschreibklausur_mit(
+        self, sus_client, klausur_haupttermin, klausur_nachschreibtermin, thema_wendepunkt
+    ):
+        teilaufgabe_haupt = erstelle_teilaufgabe(erstelle_aufgabe(klausur_haupttermin))
+        teilaufgabe_haupt.themen.add(thema_wendepunkt)
+        teilaufgabe_nt = erstelle_teilaufgabe(erstelle_aufgabe(klausur_nachschreibtermin))
+        teilaufgabe_nt.themen.add(thema_wendepunkt)
+
+        response = sus_client.get(
+            reverse("archiv:themenbrowser"), {"thema": thema_wendepunkt.kennung}
+        )
+
+        assert response.context["trefferzahl"] == 1
+
+    def test_htmx_anfrage_liefert_nur_das_fragment(
+        self, lehrkraft_client_factory, fach_mathe, thema_wendepunkt
+    ):
+        lehrkraft_client = lehrkraft_client_factory(faecher=[fach_mathe])
+        response = lehrkraft_client.get(
+            reverse("archiv:themenbrowser"),
+            {"thema": thema_wendepunkt.kennung},
+            HTTP_HX_REQUEST="true",
+        )
+
+        inhalt = response.content.decode()
+        assert "Auswahl aufheben" in inhalt
+        assert "<html" not in inhalt
 
 
 @pytest.mark.django_db

@@ -10,7 +10,7 @@
   <h1 class="mt-2 text-xl font-semibold">{{ klausur.titel }}</h1>
   <p class="text-sm text-slate-600">
     {{ klausur.fach.name }} · {{ klausur.jahr }} · {{ klausur.get_kursart_display }}
-    · {{ klausur.get_termin_display }}{% if klausur.variante %} · Variante {{ klausur.variante }}{% endif %}
+    · {{ klausur.get_termin_display }}
     · {{ klausur.get_hilfsmittel_display }}
   </p>
   <div class="mt-4 flex gap-3 text-sm">
@@ -20,13 +20,17 @@
       <a href="{% url 'archiv:klausur_datei' klausur.pk 'erwartungshorizont' %}" target="_blank"
          class="rounded bg-slate-200 px-3 py-2 hover:bg-slate-300">Erwartungshorizont öffnen</a>
     {% endif %}
+    {% if request.user.ist_admin %}
+      <a href="{% url 'adminbereich:themen_pflege' klausur.pk %}"
+         class="rounded bg-slate-200 px-3 py-2 hover:bg-slate-300">Themen pflegen</a>
+    {% endif %}
   </div>
 </div>
 
 {% for aufgabe in aufgaben %}
   <section class="mb-6 rounded-lg border border-slate-200 bg-white p-4">
     <h2 class="font-semibold">
-      Aufgabe {{ aufgabe.nummer }}{% if aufgabe.kontext %}: {{ aufgabe.kontext }}{% endif %}
+      Aufgabe {{ aufgabe.nummer }}
     </h2>
     <p class="mt-1 text-xs text-slate-500">
       {{ aufgabe.get_pruefungsteil_display }}

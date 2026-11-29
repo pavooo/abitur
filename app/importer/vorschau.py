@@ -13,9 +13,9 @@ class KlausurVorschauZeile:
     jahr: int | None
     kursart: str
     termin: str
-    variante: str
     status: str  # "neu" | "aktualisiert" | "fehler"
     fehler: list[str]
+    hinweise: list[str] = dataclasses.field(default_factory=list)
 
 
 @dataclasses.dataclass
@@ -117,10 +117,11 @@ def _zeile_fuer(
             jahr=daten.get("jahr"),
             kursart=daten.get("kursart", "?"),
             termin=daten.get("termin", "?"),
-            variante=daten.get("variante", ""),
             status="fehler",
             fehler=fehler,
         )
+
+    hinweise = _hinweise_zu_veralteten_feldern(daten)
 
     if daten["fach"] != manifest_fach_kuerzel:
         fehler.append(
@@ -162,14 +163,25 @@ def _zeile_fuer(
 
     status = "fehler"
     if not fehler and fach is not None:
-        existiert = Klausur.objects.filter(
+        bestehende_klausur = Klausur.objects.filter(
             fach=fach,
             jahr=daten["jahr"],
             kursart=daten["kursart"],
             termin=daten["termin"],
-            variante=daten.get("variante", ""),
-        ).exists()
-        status = "aktualisiert" if existiert else "neu"
+            hilfsmittel=daten["hilfsmittel"],
+        ).first()
+        status = "aktualisiert" if bestehende_klausur is not None else "neu"
+        if bestehende_klausur is not None and bestehende_klausur.manuell_geaendert_am:
+            admin_name = (
+                bestehende_klausur.manuell_geaendert_von.email
+                if bestehende_klausur.manuell_geaendert_von
+                else "gelöschte Lehrkraft"
+            )
+            hinweise.append(
+                "Manuell geändert am "
+                f"{bestehende_klausur.manuell_geaendert_am:%d.%m.%Y %H:%M} von {admin_name} "
+                "– Import überschreibt das."
+            )
 
     return KlausurVorschauZeile(
         id=eintrag.id,
@@ -178,7 +190,25 @@ def _zeile_fuer(
         jahr=daten["jahr"],
         kursart=daten["kursart"],
         termin=daten["termin"],
-        variante=daten.get("variante", ""),
         status=status,
         fehler=fehler,
+        hinweise=hinweise,
     )
+
+
+def _hinweise_zu_veralteten_feldern(daten: dict) -> list[str]:
+    """`variante` (Klausur) und `kontext` (Aufgabe) wurden entfernt (CLAUDE.md, Abschnitt
+    Datenmodell). Ältere Pakete, die diese Felder noch enthalten, werden weiterhin
+    akzeptiert und die Felder beim Import ignoriert – aber mit einem Hinweis, keinem Fehler."""
+    hinweise = []
+    if "variante" in daten:
+        hinweise.append(
+            "Enthält das veraltete Feld „variante“ (Klausur) – wird beim Import ignoriert."
+        )
+    for aufgabe in daten.get("aufgaben", []):
+        if "kontext" in aufgabe:
+            hinweise.append(
+                f"Aufgabe {aufgabe.get('nummer', '?')}: enthält das veraltete Feld "
+                "„kontext“ – wird beim Import ignoriert."
+            )
+    return hinweise

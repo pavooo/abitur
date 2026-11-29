@@ -6,7 +6,7 @@
         <label class="flex items-start gap-2">
           <input type="radio" name="aktives-ziel" value="aufgabe:{{ aufgabe.pk }}" class="mt-1">
           <span>
-            <strong>Aufgabe {{ aufgabe.nummer }}</strong>{% if aufgabe.kontext %} – {{ aufgabe.kontext }}{% endif %}<br>
+            <strong>Aufgabe {{ aufgabe.nummer }}</strong><br>
             <span class="text-xs text-slate-500">
               {% if aufgabe.seite_von %}
                 Seite {{ aufgabe.seite_von }}{% if aufgabe.seite_bis != aufgabe.seite_von %}–{{ aufgabe.seite_bis }}{% endif %} ·

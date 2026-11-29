@@ -4,6 +4,7 @@
     hx-get="{% url 'archiv:themenbrowser' %}?thema={{ thema.kennung }}"
     hx-target="#treffer"
     hx-push-url="true"
+    hx-swap="innerHTML show:window:top"
     class="hover:underline {% if thema.kennung == ausgewaehlte_kennung %}font-semibold text-slate-900{% else %}text-slate-700{% endif %}"
   >{{ thema.name }}{% if thema.kursniveau == "LK" %} <span class="text-xs text-slate-400">(LK)</span>{% endif %}</a>
   {% if thema.baum_kinder %}

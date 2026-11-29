@@ -50,13 +50,12 @@ class TestThema:
 
 @pytest.mark.django_db
 class TestKlausur:
-    def test_eindeutigkeit_ueber_fach_jahr_kursart_termin_variante(self, fach_mathe):
+    def test_eindeutigkeit_ueber_fach_jahr_kursart_termin_hilfsmittel(self, fach_mathe):
         Klausur.objects.create(
             fach=fach_mathe,
             jahr=2024,
             kursart=Klausur.Kursart.LK,
             termin=Klausur.Termin.HAUPTTERMIN,
-            variante="A",
             titel="Analysis",
             hilfsmittel=Klausur.Hilfsmittel.TR,
             pdf=dummy_pdf(),
@@ -67,32 +66,29 @@ class TestKlausur:
                 jahr=2024,
                 kursart=Klausur.Kursart.LK,
                 termin=Klausur.Termin.HAUPTTERMIN,
-                variante="A",
                 titel="Analysis (Duplikat)",
                 hilfsmittel=Klausur.Hilfsmittel.TR,
                 pdf=dummy_pdf(),
             )
 
-    def test_andere_variante_ist_keine_dopplung(self, fach_mathe):
+    def test_anderes_hilfsmittel_ist_keine_dopplung(self, fach_mathe):
         Klausur.objects.create(
             fach=fach_mathe,
             jahr=2024,
             kursart=Klausur.Kursart.LK,
             termin=Klausur.Termin.HAUPTTERMIN,
-            variante="A",
-            titel="Analysis A",
+            titel="Analysis TR",
             hilfsmittel=Klausur.Hilfsmittel.TR,
             pdf=dummy_pdf(),
         )
-        # Sollte keine IntegrityError auslösen, da sich die Variante unterscheidet.
+        # Sollte keine IntegrityError auslösen, da sich das Hilfsmittel unterscheidet.
         Klausur.objects.create(
             fach=fach_mathe,
             jahr=2024,
             kursart=Klausur.Kursart.LK,
             termin=Klausur.Termin.HAUPTTERMIN,
-            variante="B",
-            titel="Analysis B",
-            hilfsmittel=Klausur.Hilfsmittel.TR,
+            titel="Analysis CAS",
+            hilfsmittel=Klausur.Hilfsmittel.CAS,
             pdf=dummy_pdf(),
         )
 

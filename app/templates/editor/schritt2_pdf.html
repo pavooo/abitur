@@ -8,22 +8,21 @@
 
 {% include "editor/_schritt_nav.html" with aktueller_schritt=2 klausur=klausur %}
 
-{% if klausur.pdf %}
-  <details class="mb-6 rounded-md border border-slate-200 bg-white p-4">
-    <summary class="cursor-pointer text-sm text-slate-600">
-      Aktuell: <strong>{{ klausur.pdf.name }}</strong>
-      {% if klausur.erwartungshorizont_pdf %}· Erwartungshorizont: <strong>{{ klausur.erwartungshorizont_pdf.name }}</strong>{% endif %}
-      – PDF ersetzen
-    </summary>
-    <form method="post" enctype="multipart/form-data" class="mt-4 max-w-lg space-y-4">
-      {% csrf_token %}
-      {% include "includes/form_fields.html" %}
-      <button type="submit" class="rounded-md bg-slate-800 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700">
-        Ersetzen
-      </button>
-    </form>
-  </details>
+<details class="mb-6 rounded-md border border-slate-200 bg-white p-4" open>
+  <summary class="cursor-pointer text-sm font-medium text-slate-700">PDF-Dateien verwalten</summary>
+  <p class="mb-4 mt-2 text-xs text-slate-500">
+    Mehrere Dateien möglich, z. B. eine je Aufgabe – sie werden in der unten festgelegten
+    Reihenfolge zu einem Gesamt-PDF zusammengeführt. Reihenfolge per Ziehen oder mit den
+    Pfeil-Buttons ändern.
+  </p>
+  <div class="grid gap-4 sm:grid-cols-2">
+    {% include "editor/_pdf_dateien_panel.html" with zielfeld="pdf" titel="Klausur-PDF" teildateien=pdf_teildateien upload_form=pdf_upload_form %}
+    {% include "editor/_pdf_dateien_panel.html" with zielfeld="erwartungshorizont" titel="Erwartungshorizont (optional)" teildateien=ewh_teildateien upload_form=ewh_upload_form %}
+  </div>
+</details>
+<script type="module" src="{% static 'js/dateien_sortierung.js' %}"></script>
 
+{% if klausur.pdf %}
   <p class="mb-4 text-sm text-slate-600">
     Links eine Aufgabe auswählen, dann rechts ein Rechteck auf der passenden Seite ziehen.
     Rechtecke lassen sich anschließend verschieben (ziehen), in der Größe ändern (Griff
@@ -53,12 +52,9 @@
 
   <script type="module" src="{% static 'js/bereichsmarkierung.js' %}"></script>
 {% else %}
-  <form method="post" enctype="multipart/form-data" class="max-w-lg space-y-4">
-    {% csrf_token %}
-    {% include "includes/form_fields.html" %}
-    <button type="submit" class="rounded-md bg-slate-800 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700">
-      Weiter
-    </button>
-  </form>
+  <p class="text-sm text-slate-600">
+    Mindestens eine Datei für das Klausur-PDF hochladen, um mit der Aufgaben- und
+    Bereichsmarkierung fortzufahren.
+  </p>
 {% endif %}
 {% endblock %}

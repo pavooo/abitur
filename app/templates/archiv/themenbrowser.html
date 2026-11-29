@@ -13,11 +13,7 @@
     </ul>
   </nav>
   <div id="treffer">
-    {% if ausgewaehlte_kennung %}
-      {% include "archiv/_treffer_liste.html" %}
-    {% else %}
-      <p class="text-sm text-slate-500">Thema auswählen, um passende Teilaufgaben zu sehen.</p>
-    {% endif %}
+    {% include "archiv/_themenbrowser_treffer.html" %}
   </div>
 </div>
 {% endblock %}

@@ -6,11 +6,10 @@
 <h1 class="mb-2 text-xl font-semibold">{{ klausur.titel }}</h1>
 <p class="mb-1 text-sm text-slate-600">
   {{ klausur.fach.name }} · {{ klausur.jahr }} · {{ klausur.get_kursart_display }}
-  {% if klausur.variante %}· Variante {{ klausur.variante }}{% endif %}
   · {{ klausur.get_hilfsmittel_display }}
 </p>
 <p class="mb-6 text-sm text-slate-600">
-  Ersteller: <strong>{{ klausur.ersteller.email|default:"–" }}</strong>
+  Ersteller: <strong>{{ klausur.ersteller.anzeigename|default:"–" }}</strong>
   · Status: <strong>{{ klausur.get_status_display }}</strong>
 </p>
 
@@ -35,7 +34,7 @@
   {% for aufgabe in aufgaben %}
     <li class="rounded-lg border border-slate-200 bg-white p-4">
       <p class="font-medium">
-        Aufgabe {{ aufgabe.nummer }}{% if aufgabe.kontext %} – {{ aufgabe.kontext }}{% endif %}
+        Aufgabe {{ aufgabe.nummer }}
       </p>
       <p class="mb-3 text-xs text-slate-500">
         {% if aufgabe.seite_von %}Seiten {{ aufgabe.seite_von }}–{{ aufgabe.seite_bis }} · {% endif %}

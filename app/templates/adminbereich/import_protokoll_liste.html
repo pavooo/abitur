@@ -19,7 +19,7 @@
     {% for protokoll in protokolle %}
       <tr class="border-t border-slate-100">
         <td class="px-4 py-2">{{ protokoll.paketname }}</td>
-        <td class="px-4 py-2">{{ protokoll.lehrkraft.email }}</td>
+        <td class="px-4 py-2">{{ protokoll.lehrkraft.anzeigename }}</td>
         <td class="px-4 py-2">{{ protokoll.zeitpunkt }}</td>
         <td class="px-4 py-2">
           {% if protokoll.ergebnis == "erfolgreich" %}

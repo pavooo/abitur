@@ -28,7 +28,7 @@ class TestImportiereePaket:
         assert protokoll.anzahl_neu == 1
         assert protokoll.anzahl_aktualisiert == 0
 
-        klausur = Klausur.objects.get(fach=fach_mathe, jahr=2024, kursart="LK", variante="A")
+        klausur = Klausur.objects.get(fach=fach_mathe, jahr=2024, kursart="LK")
         assert klausur.titel == "Analysis"
         assert klausur.importprotokoll == protokoll
         assert klausur.hilfsmittel == Klausur.Hilfsmittel.TR
@@ -37,6 +37,25 @@ class TestImportiereePaket:
         assert aufgabe.aufgabenbereich == Aufgabe.Aufgabenbereich.KEINE_ANGABE
         teilaufgabe = Teilaufgabe.objects.get(aufgabe=aufgabe)
         assert teilaufgabe.themen.filter(kennung="analysis.diff.wendepunkt").exists()
+
+    def test_paket_mit_veralteten_feldern_wird_importiert(
+        self, tmp_path, fach_mathe, admin_lehrkraft
+    ):
+        """Pakete mit den entfernten Feldern `variante`/`kontext` werden weiterhin
+        akzeptiert; die Felder werden beim Import ignoriert (CLAUDE.md, Import-Regeln)."""
+        daten = klausur_json(id="M-2024-LK-HT-A", fach="M")
+        daten["variante"] = "A"
+        daten["aufgaben"][0]["kontext"] = "Bakterienwachstum"
+        zip_pfad = schreibe_paket_zip(
+            tmp_path / "paket.zip", manifest=manifest_fuer("M"), klausuren=[daten]
+        )
+        paket = entpacken(zip_pfad, tmp_path / "inhalt")
+
+        protokoll = importiere_paket(paket, lehrkraft=admin_lehrkraft, paketname="paket.zip")
+
+        assert protokoll.ergebnis == Importprotokoll.Ergebnis.ERFOLGREICH
+        klausur = Klausur.objects.get(fach=fach_mathe, jahr=2024, kursart="LK")
+        assert klausur.titel == "Analysis"
 
     def test_erneuter_import_aktualisiert_statt_dupliziert(
         self, tmp_path, fach_mathe, admin_lehrkraft
@@ -59,7 +78,7 @@ class TestImportiereePaket:
 
         assert protokoll2.anzahl_neu == 0
         assert protokoll2.anzahl_aktualisiert == 1
-        klausuren = Klausur.objects.filter(fach=fach_mathe, jahr=2024, kursart="LK", variante="A")
+        klausuren = Klausur.objects.filter(fach=fach_mathe, jahr=2024, kursart="LK")
         assert klausuren.count() == 1
         klausur = klausuren.get()
         assert klausur.titel == "Zweite Version"
@@ -72,7 +91,7 @@ class TestImportiereePaket:
         # Zweite Klausur mit doppelter Aufgaben-Nummer provoziert eine IntegrityError
         # erst beim Schreiben (Vorschau prüft das bereits, hier wird die Transaktion
         # direkt getestet, als wäre die Prüfung übersprungen worden).
-        klausur_2 = klausur_json(id="M-2024-LK-HT-B", fach="M", variante="B")
+        klausur_2 = klausur_json(id="M-2024-LK-HT-B", fach="M", hilfsmittel="CAS")
         klausur_2["aufgaben"].append(dict(klausur_2["aufgaben"][0]))
 
         zip_pfad = schreibe_paket_zip(

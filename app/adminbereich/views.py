@@ -1,26 +1,50 @@
-from accounts.models import Lehrkraft, Zugangscode
-from archiv.models import Fach, Klausur, NachschreibZugriff
+from accounts.models import Lehrkraft, Loeschprotokoll, Zugangscode
+from archiv.models import AenderungsProtokoll, Fach, Klausur, NachschreibZugriff, Teilaufgabe, Thema
 from django.contrib import messages
 from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
 from django.utils.html import format_html
 from django.views.decorators.http import require_POST
+from editor import vorschlaege
 from importer.models import Importprotokoll
 from importer.paket import PaketFehler, entpacken
 from importer.staging import neues_token, staging_aufraeumen, staging_verzeichnis
 from importer.transaktion import importiere_paket
 from importer.vorschau import berechne_vorschau
 
+from . import loeschung
 from .decorators import admin_erforderlich
 from .forms import (
     AblehnenForm,
     FachErstellenForm,
     ImportUploadForm,
     LehrkraftFaecherForm,
+    LehrkraftLoeschenForm,
+    MassenbearbeitungForm,
+    TeilaufgabeKategorisierungForm,
     ZugangscodeErstellenForm,
 )
 
 STAGING_TOKEN_SESSION_KEY = "import_staging_token"
 STAGING_PAKETNAME_SESSION_KEY = "import_staging_paketname"
+
+
+def _themenbaum(themen):
+    """Baut aus der flachen Themenliste eines Fachs einen Baum (siehe
+    `editor.views._themenbaum`, hier dupliziert, da `adminbereich` nicht von privaten
+    Hilfsfunktionen aus `editor` abhängen soll). Hängt zusätzlich `.suchtext` an
+    (Name + Synonyme, normalisiert) für das clientseitige Suchfeld."""
+    je_id = {thema.id: thema for thema in themen}
+    for thema in themen:
+        thema.baum_kinder = []
+        thema.suchtext = vorschlaege.normalisiere(" ".join([thema.name, *thema.synonyme]))
+    wurzeln = []
+    for thema in themen:
+        if thema.eltern_id and thema.eltern_id in je_id:
+            je_id[thema.eltern_id].baum_kinder.append(thema)
+        else:
+            wurzeln.append(thema)
+    return wurzeln
 
 
 def _klartext_code_nachricht(bezeichnung, klartext_code, *, hinweis_zusatz=""):
@@ -84,7 +108,72 @@ def lehrkraft_detail(request, pk):
     return render(
         request,
         "adminbereich/lehrkraft_detail.html",
-        {"lehrkraft": lehrkraft, "faecher_form": faecher_form},
+        {
+            "lehrkraft": lehrkraft,
+            "faecher_form": faecher_form,
+            "ist_letzter_admin": loeschung.ist_letzter_admin(lehrkraft),
+        },
+    )
+
+
+@admin_erforderlich
+def lehrkraft_loeschen(request, pk):
+    lehrkraft = get_object_or_404(Lehrkraft, pk=pk)
+
+    if lehrkraft.pk == request.user.pk:
+        messages.error(request, "Sie können sich nicht selbst löschen.")
+        return redirect("adminbereich:lehrkraft_detail", pk=pk)
+    if loeschung.ist_letzter_admin(lehrkraft):
+        messages.error(request, "Der letzte Admin kann nicht gelöscht werden.")
+        return redirect("adminbereich:lehrkraft_detail", pk=pk)
+    if lehrkraft.status == Lehrkraft.Status.GELOESCHT:
+        messages.error(request, "Dieses Konto wurde bereits gelöscht.")
+        return redirect("adminbereich:lehrkraft_detail", pk=pk)
+
+    freigegebene_anzahl = Klausur.objects.filter(
+        ersteller=lehrkraft, status=Klausur.Status.FREIGEGEBEN
+    ).count()
+    unfertige = Klausur.objects.filter(ersteller=lehrkraft, status__in=loeschung.UNFERTIGE_STATUS)
+    andere_admins = (
+        Lehrkraft.objects.filter(ist_admin=True)
+        .exclude(pk=lehrkraft.pk)
+        .exclude(status=Lehrkraft.Status.GELOESCHT)
+    )
+
+    if request.method == "POST":
+        form = LehrkraftLoeschenForm(
+            request.POST,
+            lehrkraft=lehrkraft,
+            andere_admins=andere_admins,
+            hat_unfertige=unfertige.exists(),
+        )
+        if form.is_valid():
+            try:
+                loeschung.lehrkraft_endgueltig_loeschen(
+                    admin=request.user,
+                    lehrkraft=lehrkraft,
+                    unfertige_aktion=form.cleaned_data.get("unfertige_aktion") or None,
+                    neuer_ersteller=form.cleaned_data.get("neuer_ersteller"),
+                )
+            except loeschung.LehrkraftLoeschenFehler as exc:
+                messages.error(request, str(exc))
+                return redirect("adminbereich:lehrkraft_detail", pk=pk)
+            messages.success(request, "Das Lehrkraft-Konto wurde endgültig gelöscht.")
+            return redirect("adminbereich:lehrkraft_liste")
+    else:
+        form = LehrkraftLoeschenForm(
+            lehrkraft=lehrkraft, andere_admins=andere_admins, hat_unfertige=unfertige.exists()
+        )
+
+    return render(
+        request,
+        "adminbereich/lehrkraft_loeschen.html",
+        {
+            "lehrkraft": lehrkraft,
+            "form": form,
+            "freigegebene_anzahl": freigegebene_anzahl,
+            "unfertige": unfertige.select_related("fach"),
+        },
     )
 
 
@@ -154,6 +243,16 @@ def zugangscode_neu_generieren(request, pk):
             hinweis_zusatz="; der alte Code ist ab sofort ungültig",
         ),
     )
+    return redirect("adminbereich:zugangscode_liste")
+
+
+@admin_erforderlich
+@require_POST
+def zugangscode_loeschen(request, pk):
+    zugangscode = get_object_or_404(Zugangscode, pk=pk)
+    bezeichnung = zugangscode.bezeichnung
+    loeschung.zugangscode_endgueltig_loeschen(admin=request.user, zugangscode=zugangscode)
+    messages.success(request, f"Zugangscode „{bezeichnung}“ wurde endgültig gelöscht.")
     return redirect("adminbereich:zugangscode_liste")
 
 
@@ -297,3 +396,206 @@ def nachschreib_protokoll_liste(request):
         "lehrkraft", "klausur", "klausur__fach"
     ).all()
     return render(request, "adminbereich/nachschreib_protokoll_liste.html", {"zugriffe": zugriffe})
+
+
+@admin_erforderlich
+def klausur_liste(request):
+    """Einstiegspunkt für die Themen-Pflege (CLAUDE.md, Abschnitt Themen-Pflege durch
+    Admins): anders als `freigabe_liste` bewusst nicht auf Status „eingereicht“
+    beschränkt – Admins pflegen Themen bei jeder Klausur, auch freigegebenen und per
+    Admin-Import entstandenen. `sichtbar_fuer` beschränkt dies weiterhin auf die
+    eigenen Fächer des Admins (und auf den Nachschreibmodus für Nachschreibtermine)."""
+    klausuren = (
+        Klausur.objects.select_related("fach", "ersteller")
+        .sichtbar_fuer(request)
+        .order_by("-jahr", "fach")
+    )
+    return render(request, "adminbereich/klausur_liste.html", {"klausuren": klausuren})
+
+
+def _teilaufgaben_formulare(klausur, aufgaben):
+    themen = list(Thema.objects.filter(fach=klausur.fach).order_by("kennung"))
+    operatoren = vorschlaege.lade_operatoren(klausur.fach.name)
+
+    formulare = {}
+    for aufgabe in aufgaben:
+        for teilaufgabe in aufgabe.teilaufgaben.all():
+            vorschlag = None
+            if teilaufgabe.text:
+                vorschlag = {
+                    "anforderungsbereich": vorschlaege.schlage_anforderungsbereich_vor(
+                        teilaufgabe.text, operatoren
+                    ),
+                    "themen": vorschlaege.schlage_themen_vor(teilaufgabe.text, themen),
+                }
+            formulare[teilaufgabe.pk] = {
+                "form": TeilaufgabeKategorisierungForm(
+                    instance=teilaufgabe,
+                    fach=klausur.fach,
+                    auto_id=f"id_admin_ta_{teilaufgabe.pk}_%s",
+                ),
+                "ausgewaehlte_ids": {thema.pk for thema in teilaufgabe.themen.all()},
+                "vorschlag": vorschlag,
+            }
+    return formulare, _themenbaum(themen)
+
+
+@admin_erforderlich
+def themen_pflege(request, pk):
+    klausur = get_object_or_404(
+        Klausur.objects.select_related("fach").sichtbar_fuer(request), pk=pk
+    )
+    aufgaben = klausur.aufgaben.prefetch_related(
+        "teilaufgaben__themen", "teilaufgaben__aenderungsprotokolle"
+    ).order_by("nummer")
+    formulare, wurzelthemen = _teilaufgaben_formulare(klausur, aufgaben)
+
+    return render(
+        request,
+        "adminbereich/themen_pflege.html",
+        {
+            "klausur": klausur,
+            "aufgaben": aufgaben,
+            "wurzelthemen": wurzelthemen,
+            "formulare": formulare,
+        },
+    )
+
+
+def _aenderungen_protokollieren(
+    *, admin, teilaufgabe, alte_themen, alte_operatoren, alter_afb
+) -> None:
+    neue_themen = sorted(teilaufgabe.themen.values_list("kennung", flat=True))
+    if neue_themen != alte_themen:
+        AenderungsProtokoll.objects.create(
+            admin=admin,
+            teilaufgabe=teilaufgabe,
+            feld=AenderungsProtokoll.Feld.THEMEN,
+            alter_wert=", ".join(alte_themen),
+            neuer_wert=", ".join(neue_themen),
+        )
+    if teilaufgabe.operatoren != alte_operatoren:
+        AenderungsProtokoll.objects.create(
+            admin=admin,
+            teilaufgabe=teilaufgabe,
+            feld=AenderungsProtokoll.Feld.OPERATOREN,
+            alter_wert=", ".join(alte_operatoren),
+            neuer_wert=", ".join(teilaufgabe.operatoren),
+        )
+    if teilaufgabe.anforderungsbereich != alter_afb:
+        AenderungsProtokoll.objects.create(
+            admin=admin,
+            teilaufgabe=teilaufgabe,
+            feld=AenderungsProtokoll.Feld.ANFORDERUNGSBEREICH,
+            alter_wert=alter_afb,
+            neuer_wert=teilaufgabe.anforderungsbereich,
+        )
+
+
+@admin_erforderlich
+@require_POST
+def teilaufgabe_kategorisierung_speichern(request, pk, teilaufgabe_pk):
+    klausur = get_object_or_404(
+        Klausur.objects.select_related("fach").sichtbar_fuer(request), pk=pk
+    )
+    teilaufgabe = get_object_or_404(Teilaufgabe, pk=teilaufgabe_pk, aufgabe__klausur=klausur)
+
+    alte_themen = sorted(teilaufgabe.themen.values_list("kennung", flat=True))
+    alte_operatoren = list(teilaufgabe.operatoren)
+    alter_afb = teilaufgabe.anforderungsbereich
+
+    form = TeilaufgabeKategorisierungForm(request.POST, instance=teilaufgabe, fach=klausur.fach)
+    if form.is_valid():
+        form.save()
+        _aenderungen_protokollieren(
+            admin=request.user,
+            teilaufgabe=teilaufgabe,
+            alte_themen=alte_themen,
+            alte_operatoren=alte_operatoren,
+            alter_afb=alter_afb,
+        )
+        klausur.manuell_geaendert_am = timezone.now()
+        klausur.manuell_geaendert_von = request.user
+        klausur.save(update_fields=["manuell_geaendert_am", "manuell_geaendert_von"])
+        messages.success(request, f"Teilaufgabe {teilaufgabe.bezeichnung} aktualisiert.")
+    else:
+        messages.error(request, f"Teilaufgabe {teilaufgabe.bezeichnung}: Eingabe ungültig.")
+    return redirect("adminbereich:themen_pflege", pk=klausur.pk)
+
+
+def _massenbearbeitung_ausfuehren(*, admin, betroffene, quelle, ziel, modus) -> int:
+    anzahl = 0
+    for teilaufgabe in betroffene:
+        alte_themen = sorted(teilaufgabe.themen.values_list("kennung", flat=True))
+        if modus == MassenbearbeitungForm.ERSETZEN:
+            teilaufgabe.themen.remove(quelle)
+        teilaufgabe.themen.add(ziel)
+        _aenderungen_protokollieren(
+            admin=admin,
+            teilaufgabe=teilaufgabe,
+            alte_themen=alte_themen,
+            alte_operatoren=teilaufgabe.operatoren,
+            alter_afb=teilaufgabe.anforderungsbereich,
+        )
+        teilaufgabe.aufgabe.klausur.manuell_geaendert_am = timezone.now()
+        teilaufgabe.aufgabe.klausur.manuell_geaendert_von = admin
+        teilaufgabe.aufgabe.klausur.save(
+            update_fields=["manuell_geaendert_am", "manuell_geaendert_von"]
+        )
+        anzahl += 1
+    return anzahl
+
+
+@admin_erforderlich
+def themen_massenbearbeitung(request, pk):
+    fach = get_object_or_404(Fach, pk=pk)
+    form = MassenbearbeitungForm(request.POST or None, fach=fach)
+    vorschau = None
+    vorschau_angezeigt = False
+
+    if request.method == "POST" and form.is_valid():
+        quelle = form.cleaned_data["quelle_thema"]
+        ziel = form.cleaned_data["ziel_thema"]
+        modus = form.cleaned_data["modus"]
+        betroffene = (
+            Teilaufgabe.objects.filter(aufgabe__klausur__fach=fach, themen=quelle)
+            .select_related("aufgabe__klausur")
+            .distinct()
+        )
+
+        if request.POST.get("bestaetigt") == "1":
+            anzahl = _massenbearbeitung_ausfuehren(
+                admin=request.user, betroffene=betroffene, quelle=quelle, ziel=ziel, modus=modus
+            )
+            messages.success(request, f"{anzahl} Teilaufgabe(n) aktualisiert.")
+            return redirect("adminbereich:themen_massenbearbeitung", pk=fach.pk)
+
+        vorschau = list(betroffene)
+        vorschau_angezeigt = True
+
+    return render(
+        request,
+        "adminbereich/themen_massenbearbeitung.html",
+        {
+            "fach": fach,
+            "form": form,
+            "vorschau": vorschau,
+            "vorschau_angezeigt": vorschau_angezeigt,
+        },
+    )
+
+
+@admin_erforderlich
+def aenderungsprotokoll_liste(request):
+    protokolle = AenderungsProtokoll.objects.select_related(
+        "admin", "teilaufgabe__aufgabe__klausur__fach"
+    ).all()
+    return render(
+        request, "adminbereich/aenderungsprotokoll_liste.html", {"protokolle": protokolle}
+    )
+
+
+@admin_erforderlich
+def loeschprotokoll_liste(request):
+    protokolle = Loeschprotokoll.objects.select_related("admin").all()
+    return render(request, "adminbereich/loeschprotokoll_liste.html", {"protokolle": protokolle})

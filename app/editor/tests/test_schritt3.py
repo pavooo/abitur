@@ -118,7 +118,6 @@ class TestTeilaufgabeErstellenUndLoeschen:
             jahr=2025,
             kursart=Klausur.Kursart.LK,
             termin=Klausur.Termin.HAUPTTERMIN,
-            variante="x",
             titel="Fremd",
             hilfsmittel=Klausur.Hilfsmittel.TR,
             pdf=_pdf_upload(),

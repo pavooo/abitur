@@ -58,7 +58,6 @@ def klausur_json(
     jahr: int = 2024,
     kursart: str = "LK",
     termin: str = "haupttermin",
-    variante: str = "A",
     titel: str = "Analysis",
     hilfsmittel: str = "TR",
     themen: list[str] | None = None,
@@ -66,7 +65,6 @@ def klausur_json(
 ) -> dict:
     aufgabe = {
         "nummer": 1,
-        "kontext": "Bakterienwachstum",
         "seiten": [1, 2],
         "pruefungsteil": "mit_hilfsmitteln",
         "teilaufgaben": [
@@ -91,7 +89,6 @@ def klausur_json(
         "jahr": jahr,
         "kursart": kursart,
         "termin": termin,
-        "variante": variante,
         "titel": titel,
         "hilfsmittel": hilfsmittel,
         "aufgaben": [aufgabe],

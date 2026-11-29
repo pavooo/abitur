@@ -1,7 +1,7 @@
 """Volltextsuche auf Teilaufgaben-Ebene (siehe CLAUDE.md, Abschnitt Suche).
 
-Der Suchvektor einer Teilaufgabe wird aus Text, Aufgabenkontext sowie Namen und
-Synonymen ihrer Themen gebildet. Die Pflege übernehmen Signals (`signals.py`) bei
+Der Suchvektor einer Teilaufgabe wird aus Text sowie Namen und Synonymen ihrer Themen
+gebildet. Die Pflege übernehmen Signals (`signals.py`) bei
 jedem Speichern einer Teilaufgabe bzw. jeder Änderung ihrer Themen-Zuordnung.
 """
 
@@ -20,7 +20,7 @@ def such_text_fuer(teilaufgabe) -> str:
     themen = list(teilaufgabe.themen.all())
     namen = [thema.name for thema in themen]
     synonyme = [synonym for thema in themen for synonym in thema.synonyme]
-    return " ".join([teilaufgabe.text, teilaufgabe.aufgabe.kontext, *namen, *synonyme])
+    return " ".join([teilaufgabe.text, *namen, *synonyme])
 
 
 def such_vektor_aktualisieren(teilaufgabe) -> None:

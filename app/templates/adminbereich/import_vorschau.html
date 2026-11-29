@@ -27,7 +27,6 @@
       <th class="px-4 py-2">Jahr</th>
       <th class="px-4 py-2">Kursart</th>
       <th class="px-4 py-2">Termin</th>
-      <th class="px-4 py-2">Variante</th>
       <th class="px-4 py-2">Status</th>
     </tr>
   </thead>
@@ -39,7 +38,6 @@
         <td class="px-4 py-2">{{ zeile.jahr }}</td>
         <td class="px-4 py-2">{{ zeile.kursart }}</td>
         <td class="px-4 py-2">{{ zeile.termin }}</td>
-        <td class="px-4 py-2">{{ zeile.variante }}</td>
         <td class="px-4 py-2">
           {% if zeile.status == "neu" %}
             <span class="text-green-700">Neu</span>
@@ -51,10 +49,13 @@
           {% for fehler in zeile.fehler %}
             <p class="mt-1 text-xs text-red-700">{{ fehler }}</p>
           {% endfor %}
+          {% for hinweis in zeile.hinweise %}
+            <p class="mt-1 text-xs text-amber-700">{{ hinweis }}</p>
+          {% endfor %}
         </td>
       </tr>
     {% empty %}
-      <tr><td class="px-4 py-2 text-slate-500" colspan="7">Keine Klausuren im Paket.</td></tr>
+      <tr><td class="px-4 py-2 text-slate-500" colspan="6">Keine Klausuren im Paket.</td></tr>
     {% endfor %}
   </tbody>
 </table>

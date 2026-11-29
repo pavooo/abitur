@@ -28,7 +28,6 @@ class TestVorschau:
             jahr=2024,
             kursart=Klausur.Kursart.LK,
             termin=Klausur.Termin.HAUPTTERMIN,
-            variante="A",
             titel="Alt",
             hilfsmittel=Klausur.Hilfsmittel.TR,
             pdf="klausuren/alt.pdf",
@@ -200,6 +199,34 @@ class TestVorschau:
         vorschau = berechne_vorschau(paket)
 
         assert vorschau.hat_fehler is False
+
+    def test_veraltetes_feld_variante_ergibt_hinweis_statt_fehler(self, tmp_path, fach_mathe):
+        daten = klausur_json(id="M-2024-LK-HT-A", fach="M")
+        daten["variante"] = "A"
+        zip_pfad = schreibe_paket_zip(
+            tmp_path / "paket.zip", manifest=manifest_fuer("M"), klausuren=[daten]
+        )
+        paket = entpacken(zip_pfad, tmp_path / "inhalt")
+
+        vorschau = berechne_vorschau(paket)
+
+        assert vorschau.hat_fehler is False
+        assert vorschau.zeilen[0].status == "neu"
+        assert any("variante" in h for h in vorschau.zeilen[0].hinweise)
+
+    def test_veraltetes_feld_kontext_ergibt_hinweis_statt_fehler(self, tmp_path, fach_mathe):
+        daten = klausur_json(id="M-2024-LK-HT-A", fach="M")
+        daten["aufgaben"][0]["kontext"] = "Bakterienwachstum"
+        zip_pfad = schreibe_paket_zip(
+            tmp_path / "paket.zip", manifest=manifest_fuer("M"), klausuren=[daten]
+        )
+        paket = entpacken(zip_pfad, tmp_path / "inhalt")
+
+        vorschau = berechne_vorschau(paket)
+
+        assert vorschau.hat_fehler is False
+        assert vorschau.zeilen[0].status == "neu"
+        assert any("kontext" in h for h in vorschau.zeilen[0].hinweise)
 
     def test_ein_fehler_blockiert_das_gesamte_paket(self, tmp_path, fach_mathe):
         zip_pfad = schreibe_paket_zip(

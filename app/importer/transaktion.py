@@ -100,10 +100,9 @@ def _klausur_importieren(eintrag: KlausurEintrag, protokoll: Importprotokoll):
         jahr=daten["jahr"],
         kursart=daten["kursart"],
         termin=daten["termin"],
-        variante=daten.get("variante", ""),
+        hilfsmittel=daten["hilfsmittel"],
         defaults={
             "titel": daten["titel"],
-            "hilfsmittel": daten["hilfsmittel"],
             "importprotokoll": protokoll,
             # Admin-Importe sind immer sofort sichtbar, unabhängig vom Lehrkraft-Editor-
             # Status einer gleichnamigen Klausur (siehe CLAUDE.md, Abschnitt Import-Regeln).
@@ -127,7 +126,6 @@ def _klausur_importieren(eintrag: KlausurEintrag, protokoll: Importprotokoll):
         aufgabe = Aufgabe.objects.create(
             klausur=klausur,
             nummer=aufgabe_daten["nummer"],
-            kontext=aufgabe_daten.get("kontext", ""),
             seite_von=seite_von,
             seite_bis=seite_bis,
             pruefungsteil=aufgabe_daten["pruefungsteil"],

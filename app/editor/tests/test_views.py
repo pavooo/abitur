@@ -1,8 +1,12 @@
+import itertools
+
 import pytest
 from accounts.models import Lehrkraft
 from archiv.models import Fach, Klausur
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.urls import reverse
+
+_jahr_zaehler = itertools.count(2024)
 
 
 def dummy_pdf(name="klausur.pdf"):
@@ -15,16 +19,16 @@ def fach(db):
     return fach
 
 
-def erstelle_klausur(fach, ersteller, status, variante=""):
+def erstelle_klausur(fach, ersteller, status):
+    jahr = next(_jahr_zaehler)
     return Klausur.objects.create(
         fach=fach,
-        jahr=2024,
+        jahr=jahr,
         kursart=Klausur.Kursart.LK,
         termin=Klausur.Termin.HAUPTTERMIN,
-        variante=variante,
         titel="Analysis",
         hilfsmittel=Klausur.Hilfsmittel.TR,
-        pdf=dummy_pdf(f"{status}-{variante}.pdf"),
+        pdf=dummy_pdf(f"{status}-{jahr}.pdf"),
         status=status,
         ersteller=ersteller,
     )
@@ -44,8 +48,8 @@ class TestMeineKlausuren:
         lehrkraft_b = Lehrkraft.objects.create_user(
             email="b@schule.de", password="s3hrGeheim!", status=Lehrkraft.Status.AKTIV
         )
-        eigene = erstelle_klausur(fach, lehrkraft_a, Klausur.Status.ENTWURF, variante="eigene")
-        fremde = erstelle_klausur(fach, lehrkraft_b, Klausur.Status.ENTWURF, variante="fremde")
+        eigene = erstelle_klausur(fach, lehrkraft_a, Klausur.Status.ENTWURF)
+        fremde = erstelle_klausur(fach, lehrkraft_b, Klausur.Status.ENTWURF)
 
         client.force_login(lehrkraft_a)
         response = client.get(reverse("editor:meine_klausuren"))
@@ -58,7 +62,7 @@ class TestMeineKlausuren:
         lehrkraft = Lehrkraft.objects.create_user(
             email="a@schule.de", password="s3hrGeheim!", status=Lehrkraft.Status.AKTIV
         )
-        klausur = erstelle_klausur(fach, lehrkraft, Klausur.Status.ABGELEHNT, variante="x")
+        klausur = erstelle_klausur(fach, lehrkraft, Klausur.Status.ABGELEHNT)
         klausur.ablehnungskommentar = "Termin fehlt."
         klausur.save(update_fields=["ablehnungskommentar"])
 

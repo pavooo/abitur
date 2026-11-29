@@ -1,0 +1,53 @@
+{% extends "adminbereich/base.html" %}
+
+{% block title %}Themen-Massenbearbeitung – {{ fach.name }}{% endblock %}
+
+{% block admin_content %}
+<h1 class="mb-2 text-xl font-semibold">Themen-Massenbearbeitung – {{ fach.name }}</h1>
+<p class="mb-6 text-sm text-slate-600">
+  Betrifft alle Teilaufgaben dieses Fachs, die aktuell das Thema „bisher“ tragen. Vor der
+  Ausführung wird eine Vorschau der betroffenen Teilaufgaben angezeigt.
+</p>
+
+{% if not vorschau_angezeigt %}
+  <form method="post" class="max-w-lg space-y-4">
+    {% csrf_token %}
+    {% include "includes/form_fields.html" %}
+    <button type="submit" class="rounded-md bg-slate-800 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700">
+      Vorschau anzeigen
+    </button>
+  </form>
+{% else %}
+  <h2 class="mb-3 text-lg font-semibold">
+    Betroffene Teilaufgaben ({{ vorschau|length }})
+  </h2>
+  {% if vorschau %}
+    <ul class="mb-6 space-y-2">
+      {% for teilaufgabe in vorschau %}
+        <li class="rounded-md border border-slate-200 bg-white px-4 py-2 text-sm">
+          {{ teilaufgabe.aufgabe.klausur.titel }} – Aufgabe {{ teilaufgabe.aufgabe.nummer }},
+          Teilaufgabe {{ teilaufgabe.bezeichnung }}
+        </li>
+      {% endfor %}
+    </ul>
+    <form method="post" class="space-y-4">
+      {% csrf_token %}
+      <input type="hidden" name="quelle_thema" value="{{ form.cleaned_data.quelle_thema.pk }}">
+      <input type="hidden" name="ziel_thema" value="{{ form.cleaned_data.ziel_thema.pk }}">
+      <input type="hidden" name="modus" value="{{ form.cleaned_data.modus }}">
+      <input type="hidden" name="bestaetigt" value="1">
+      <button type="submit" class="rounded-md bg-red-700 px-4 py-2 text-sm font-medium text-white hover:bg-red-800">
+        Jetzt ausführen
+      </button>
+      <a href="{% url 'adminbereich:themen_massenbearbeitung' fach.pk %}" class="ml-2 text-sm text-slate-600 underline">
+        Abbrechen
+      </a>
+    </form>
+  {% else %}
+    <p class="text-slate-500">Keine Teilaufgabe trägt aktuell dieses Thema.</p>
+    <a href="{% url 'adminbereich:themen_massenbearbeitung' fach.pk %}" class="text-sm text-slate-600 underline">
+      Zurück
+    </a>
+  {% endif %}
+{% endif %}
+{% endblock %}

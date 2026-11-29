@@ -1,0 +1,29 @@
+{% extends "adminbereich/base.html" %}
+
+{% block title %}Löschprotokoll{% endblock %}
+
+{% block admin_content %}
+<h1 class="mb-6 text-xl font-semibold">Löschprotokoll</h1>
+<table class="w-full border-collapse overflow-hidden rounded-lg border border-slate-200 bg-white text-sm">
+  <thead class="bg-slate-100 text-left">
+    <tr>
+      <th class="px-4 py-2">Zeitpunkt</th>
+      <th class="px-4 py-2">Admin</th>
+      <th class="px-4 py-2">Art</th>
+      <th class="px-4 py-2">Konto</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for eintrag in protokolle %}
+      <tr class="border-t border-slate-100">
+        <td class="px-4 py-2">{{ eintrag.zeitpunkt }}</td>
+        <td class="px-4 py-2">{{ eintrag.admin.anzeigename }}</td>
+        <td class="px-4 py-2">{{ eintrag.get_art_display }}</td>
+        <td class="px-4 py-2">{{ eintrag.beschreibung }}</td>
+      </tr>
+    {% empty %}
+      <tr><td class="px-4 py-2 text-slate-500" colspan="4">Noch keine Löschungen protokolliert.</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

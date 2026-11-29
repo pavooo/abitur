@@ -93,7 +93,7 @@ class TestKlausurSichtbarFuerStatus:
         [Klausur.Status.ENTWURF, Klausur.Status.EINGEREICHT, Klausur.Status.ABGELEHNT],
     )
     def test_sus_sieht_niemals_unfreigegebene_klausur(self, sus_request, fach_mathe, status):
-        klausur = erstelle_klausur(fach_mathe, status=status, variante=status)
+        klausur = erstelle_klausur(fach_mathe, status=status)
         assert klausur not in Klausur.objects.sichtbar_fuer(sus_request)
 
     def test_sus_sieht_freigegebene_klausur(self, sus_request, fach_mathe):
@@ -105,7 +105,7 @@ class TestKlausurSichtbarFuerStatus:
     ):
         request = lehrkraft_request_factory(faecher=[fach_mathe])
         entwurf = erstelle_klausur(
-            fach_mathe, status=Klausur.Status.ENTWURF, ersteller=request.user, variante="eigen"
+            fach_mathe, status=Klausur.Status.ENTWURF, ersteller=request.user
         )
         assert entwurf in Klausur.objects.sichtbar_fuer(request)
 
@@ -115,7 +115,7 @@ class TestKlausurSichtbarFuerStatus:
         lehrkraft_a = lehrkraft_request_factory(faecher=[fach_mathe])
         lehrkraft_b = lehrkraft_request_factory(faecher=[fach_mathe])
         entwurf_a = erstelle_klausur(
-            fach_mathe, status=Klausur.Status.ENTWURF, ersteller=lehrkraft_a.user, variante="a"
+            fach_mathe, status=Klausur.Status.ENTWURF, ersteller=lehrkraft_a.user
         )
         assert entwurf_a not in Klausur.objects.sichtbar_fuer(lehrkraft_b)
 
@@ -128,7 +128,6 @@ class TestKlausurSichtbarFuerStatus:
             fach_mathe,
             status=Klausur.Status.EINGEREICHT,
             ersteller=lehrkraft_a.user,
-            variante="eingereicht-a",
         )
         assert eingereicht_a not in Klausur.objects.sichtbar_fuer(lehrkraft_b)
 
@@ -141,7 +140,6 @@ class TestKlausurSichtbarFuerStatus:
             fach_mathe,
             status=Klausur.Status.EINGEREICHT,
             ersteller=lehrkraft.user,
-            variante="zur-pruefung",
         )
         assert eingereicht in Klausur.objects.sichtbar_fuer(admin)
 
@@ -154,12 +152,11 @@ class TestKlausurSichtbarFuerStatus:
             fach_deutsch,
             status=Klausur.Status.EINGEREICHT,
             ersteller=lehrkraft.user,
-            variante="fachfremd",
         )
         assert eingereicht not in Klausur.objects.sichtbar_fuer(admin)
 
     def test_sus_sieht_keine_aufgaben_unfreigegebener_klausur(self, sus_request, fach_mathe):
-        entwurf = erstelle_klausur(fach_mathe, status=Klausur.Status.ENTWURF, variante="aufgabe")
+        entwurf = erstelle_klausur(fach_mathe, status=Klausur.Status.ENTWURF)
         aufgabe = erstelle_aufgabe(entwurf)
         assert aufgabe not in Aufgabe.objects.sichtbar_fuer(sus_request)
 

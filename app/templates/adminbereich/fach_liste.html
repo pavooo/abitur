@@ -7,7 +7,12 @@
 
 <ul class="mb-8 space-y-1 text-sm">
   {% for fach in faecher %}
-    <li class="rounded-md border border-slate-200 bg-white px-4 py-2">{{ fach.name }} ({{ fach.kuerzel }})</li>
+    <li class="flex items-center justify-between rounded-md border border-slate-200 bg-white px-4 py-2">
+      <span>{{ fach.name }} ({{ fach.kuerzel }})</span>
+      <a href="{% url 'adminbereich:themen_massenbearbeitung' fach.pk %}" class="text-slate-700 underline">
+        Themen-Massenbearbeitung
+      </a>
+    </li>
   {% empty %}
     <li class="text-slate-500">Noch keine Fächer angelegt.</li>
   {% endfor %}

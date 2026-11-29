@@ -41,6 +41,12 @@ def pruefe(klausur) -> Vollstaendigkeitspruefung:
         # (CLAUDE.md, Abschnitt Option C) – das muss hier weiterhin als Lücke gelten.
         if not aufgabe.bereiche.exists():
             pflicht_luecken.append(f"{bezeichnung}: kein Bereich markiert.")
+        for bereich in aufgabe.bereiche.all():
+            if bereich.zu_pruefen:
+                pflicht_luecken.append(
+                    f"{bezeichnung}: ein Bereich (Seite {bereich.seite}) ist nach einer "
+                    "Umsortierung der PDF-Dateien zu prüfen."
+                )
 
         teilaufgaben = list(aufgabe.teilaufgaben.all())
         if not teilaufgaben:
@@ -50,6 +56,12 @@ def pruefe(klausur) -> Vollstaendigkeitspruefung:
             ta_bezeichnung = f"{bezeichnung}, Teilaufgabe {teilaufgabe.bezeichnung}"
             if not teilaufgabe.bereiche.exists():
                 pflicht_luecken.append(f"{ta_bezeichnung}: kein Bereich markiert.")
+            for bereich in teilaufgabe.bereiche.all():
+                if bereich.zu_pruefen:
+                    pflicht_luecken.append(
+                        f"{ta_bezeichnung}: ein Bereich (Seite {bereich.seite}) ist nach einer "
+                        "Umsortierung der PDF-Dateien zu prüfen."
+                    )
             if not teilaufgabe.text.strip():
                 pflicht_luecken.append(f"{ta_bezeichnung}: kein Text.")
             if not teilaufgabe.anforderungsbereich:

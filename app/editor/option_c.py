@@ -18,13 +18,11 @@ BEISPIEL_JSON = {
     "jahr": 2024,
     "kursart": "LK",
     "termin": "haupttermin",
-    "variante": "A",
     "titel": "Analysis – Prüfungsteil B",
     "hilfsmittel": "TR",
     "aufgaben": [
         {
             "nummer": 1,
-            "kontext": "Bakterienwachstum",
             "seiten": [2, 3],
             "pruefungsteil": "mit_hilfsmitteln",
             "aufgabenbereich": "pflicht",
@@ -49,7 +47,6 @@ _METADATEN_FELDER = [
     ("jahr", "Jahr"),
     ("kursart", "Kursart"),
     ("termin", "Termin"),
-    ("variante", "Variante"),
     ("titel", "Titel"),
     ("hilfsmittel", "Hilfsmittel"),
 ]
@@ -97,7 +94,6 @@ def erzeuge_prompt(klausur) -> str:
         f"- Jahr: {klausur.jahr}\n"
         f"- Kursart: {klausur.kursart}\n"
         f"- Termin: {klausur.termin}\n"
-        f"- Variante: {klausur.variante or '–'}\n"
         f"- Titel: {klausur.titel}\n"
         f"- Hilfsmittel: {klausur.hilfsmittel}\n\n"
         "Wähle Themen für jede Teilaufgabe NUR aus dieser Liste (Kennung: Name):\n"
@@ -114,7 +110,6 @@ def _metadaten_konflikte(daten: dict, klausur) -> list[dict]:
         "jahr": klausur.jahr,
         "kursart": klausur.kursart,
         "termin": klausur.termin,
-        "variante": klausur.variante,
         "titel": klausur.titel,
         "hilfsmittel": klausur.hilfsmittel,
     }
@@ -195,7 +190,6 @@ def uebernehmen(klausur, daten: dict) -> None:
             klausur=klausur,
             nummer=aufgabe_daten["nummer"],
             defaults={
-                "kontext": aufgabe_daten.get("kontext", ""),
                 "pruefungsteil": aufgabe_daten["pruefungsteil"],
                 "aufgabenbereich": aufgabe_daten.get(
                     "aufgabenbereich", Aufgabe.Aufgabenbereich.KEINE_ANGABE

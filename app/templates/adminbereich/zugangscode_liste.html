@@ -43,6 +43,11 @@
               {% csrf_token %}
               <button type="submit" class="underline">Neu generieren</button>
             </form>
+            <form method="post" action="{% url 'adminbereich:zugangscode_loeschen' zugangscode.pk %}"
+                  onsubmit="return confirm('Zugangscode „{{ zugangscode.bezeichnung|escapejs }}“ endgültig löschen? Aktive Sessions mit diesem Code enden beim nächsten Request. Das kann nicht rückgängig gemacht werden.');">
+              {% csrf_token %}
+              <button type="submit" class="text-red-700 underline">Endgültig löschen</button>
+            </form>
           </div>
         </td>
       </tr>

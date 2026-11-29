@@ -9,6 +9,26 @@ urlpatterns = [
     path("klausuren/neu/", views.schritt1, name="schritt1_neu"),
     path("klausuren/<int:pk>/schritt-1/", views.schritt1, name="schritt1"),
     path("klausuren/<int:pk>/schritt-2/", views.schritt2, name="schritt2"),
+    path(
+        "klausuren/<int:pk>/dateien/<str:zielfeld>/hochladen/",
+        views.dateien_hochladen,
+        name="dateien_hochladen",
+    ),
+    path(
+        "klausuren/<int:pk>/dateien/<str:zielfeld>/sortieren/",
+        views.dateien_sortieren,
+        name="dateien_sortieren",
+    ),
+    path(
+        "klausuren/<int:pk>/dateien/<str:zielfeld>/<int:teildatei_pk>/loeschen/",
+        views.datei_loeschen,
+        name="datei_loeschen",
+    ),
+    path(
+        "klausuren/<int:pk>/dateien/<str:zielfeld>/<int:teildatei_pk>/verschieben/",
+        views.dateien_verschieben,
+        name="dateien_verschieben",
+    ),
     path("klausuren/<int:pk>/schritt-3/", views.schritt3, name="schritt3"),
     path("klausuren/<int:pk>/schritt-4/", views.schritt4, name="schritt4"),
     path("klausuren/<int:pk>/aufgaben/neu/", views.aufgabe_erstellen, name="aufgabe_erstellen"),

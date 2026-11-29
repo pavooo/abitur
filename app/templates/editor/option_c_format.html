@@ -8,9 +8,9 @@
 <p class="mb-4 text-sm text-slate-600">
   Dasselbe Format wie beim Admin-Import (<code>schema/klausur.schema.json</code>), nur ohne
   das Feld <code>id</code> und ohne Koordinaten – Teilaufgaben haben nur eine Seitenzahl,
-  keine Bereiche. Die übrigen Metadaten (Fach, Jahr, Kursart, Termin, Variante, Titel,
-  Hilfsmittel) sind optional: Schritt 1 behält in jedem Fall Vorrang, Abweichungen werden
-  nur zur Kontrolle angezeigt.
+  keine Bereiche. Die übrigen Metadaten (Fach, Jahr, Kursart, Termin, Titel, Hilfsmittel)
+  sind optional: Schritt 1 behält in jedem Fall Vorrang, Abweichungen werden nur zur
+  Kontrolle angezeigt.
 </p>
 
 <h2 class="mb-2 mt-6 text-sm font-semibold text-slate-700">Klausur-Ebene</h2>
@@ -20,7 +20,7 @@
   </thead>
   <tbody>
     <tr class="border-t border-slate-200"><td class="px-3 py-2"><code>aufgaben</code></td><td class="px-3 py-2">Array</td><td class="px-3 py-2">Pflicht, mindestens ein Eintrag</td></tr>
-    <tr class="border-t border-slate-200"><td class="px-3 py-2"><code>fach, jahr, kursart, termin, variante, titel, hilfsmittel</code></td><td class="px-3 py-2">–</td><td class="px-3 py-2">Optional, nur zum Abgleich mit Schritt 1</td></tr>
+    <tr class="border-t border-slate-200"><td class="px-3 py-2"><code>fach, jahr, kursart, termin, titel, hilfsmittel</code></td><td class="px-3 py-2">–</td><td class="px-3 py-2">Optional, nur zum Abgleich mit Schritt 1</td></tr>
   </tbody>
 </table>
 
@@ -33,7 +33,6 @@
     <tr class="border-t border-slate-200"><td class="px-3 py-2"><code>nummer</code></td><td class="px-3 py-2">Ganzzahl ≥ 1</td><td class="px-3 py-2">Pflicht, eindeutig je Klausur</td></tr>
     <tr class="border-t border-slate-200"><td class="px-3 py-2"><code>seiten</code></td><td class="px-3 py-2">[von, bis]</td><td class="px-3 py-2">Pflicht, zwei Seitenzahlen</td></tr>
     <tr class="border-t border-slate-200"><td class="px-3 py-2"><code>pruefungsteil</code></td><td class="px-3 py-2">„hilfsmittelfrei“ | „mit_hilfsmitteln“</td><td class="px-3 py-2">Pflicht</td></tr>
-    <tr class="border-t border-slate-200"><td class="px-3 py-2"><code>kontext</code></td><td class="px-3 py-2">Text</td><td class="px-3 py-2">Optional</td></tr>
     <tr class="border-t border-slate-200"><td class="px-3 py-2"><code>aufgabenbereich</code></td><td class="px-3 py-2">„pflicht“ | „wahlpflicht“ | „keine_angabe“</td><td class="px-3 py-2">Optional, Standard „keine_angabe“</td></tr>
     <tr class="border-t border-slate-200"><td class="px-3 py-2"><code>teilaufgaben</code></td><td class="px-3 py-2">Array</td><td class="px-3 py-2">Pflicht, mindestens ein Eintrag</td></tr>
   </tbody>

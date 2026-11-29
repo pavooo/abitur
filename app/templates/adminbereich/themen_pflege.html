@@ -1,0 +1,104 @@
+{% extends "adminbereich/base.html" %}
+{% load static editor_extras %}
+
+{% block title %}Themen pflegen – {{ klausur.titel }}{% endblock %}
+
+{% block admin_content %}
+<h1 class="mb-2 text-xl font-semibold">{{ klausur.titel }}</h1>
+<p class="mb-6 text-sm text-slate-600">
+  {{ klausur.fach.name }} · {{ klausur.jahr }} · {{ klausur.get_kursart_display }} ·
+  {{ klausur.get_termin_display }} · Status: {{ klausur.get_status_display }}
+</p>
+<p class="mb-6 text-xs text-slate-500">
+  Nur Themen, Operatoren und Anforderungsbereich sind hier änderbar – Text, Punkte, Seite
+  und Bereiche bleiben unangetastet (dafür ist der Lehrkraft-Editor zuständig).
+</p>
+
+{% for aufgabe in aufgaben %}
+  <section class="mb-6 rounded-lg border border-slate-200 bg-white p-4">
+    <h2 class="mb-3 text-sm font-semibold text-slate-700">Aufgabe {{ aufgabe.nummer }}</h2>
+    <ul class="space-y-4">
+      {% for teilaufgabe in aufgabe.teilaufgaben.all %}
+        {% with daten=formulare|dict_get:teilaufgabe.pk letzte_aenderung=teilaufgabe.aenderungsprotokolle.all|first %}
+        <li class="rounded-md border border-slate-200 p-3">
+          <p class="mb-1 text-sm font-medium">Teilaufgabe {{ teilaufgabe.bezeichnung }}</p>
+          <p class="mb-3 text-sm text-slate-600">{{ teilaufgabe.text|default:"–" }}</p>
+
+          <form method="post"
+                action="{% url 'adminbereich:teilaufgabe_kategorisierung_speichern' klausur.pk teilaufgabe.pk %}"
+                class="space-y-3">
+            {% csrf_token %}
+            <div>
+              <label class="block text-sm font-medium text-slate-700" for="{{ daten.form.operatoren_text.id_for_label }}">
+                {{ daten.form.operatoren_text.label }}
+              </label>
+              {{ daten.form.operatoren_text }}
+              <p class="mt-1 text-xs text-slate-500">{{ daten.form.operatoren_text.help_text }}</p>
+            </div>
+
+            <div>
+              <span class="block text-sm font-medium text-slate-700">Anforderungsbereich</span>
+              {% if daten.vorschlag.anforderungsbereich %}
+                <button type="button"
+                        data-setzt-feld="anforderungsbereich"
+                        data-setzt-wert="{{ daten.vorschlag.anforderungsbereich.anforderungsbereich }}"
+                        class="mb-2 rounded-full bg-indigo-100 px-3 py-1 text-xs text-indigo-800 hover:bg-indigo-200">
+                  Vorschlag: „{{ daten.vorschlag.anforderungsbereich.operator }}“ → AFB {{ daten.vorschlag.anforderungsbereich.anforderungsbereich }}
+                </button>
+              {% endif %}
+              <div class="flex flex-wrap gap-x-4 gap-y-1">
+                {% for radio in daten.form.anforderungsbereich %}
+                  <span class="text-sm">{{ radio }}</span>
+                {% endfor %}
+              </div>
+            </div>
+
+            <div>
+              <span class="block text-sm font-medium text-slate-700">Themen</span>
+              {% if daten.vorschlag.themen %}
+                <div class="mb-2 flex flex-wrap gap-2">
+                  {% for thema_vorschlag in daten.vorschlag.themen %}
+                    <button type="button"
+                            data-toggelt-feld="themen"
+                            data-toggelt-wert="{{ thema_vorschlag.thema_id }}"
+                            class="rounded-full bg-emerald-100 px-3 py-1 text-xs text-emerald-800 hover:bg-emerald-200">
+                      {{ thema_vorschlag.name }}
+                    </button>
+                  {% endfor %}
+                </div>
+              {% endif %}
+              <details>
+                <summary class="cursor-pointer text-sm text-slate-600">Alle Themen durchsuchen/auswählen</summary>
+                <input type="text" placeholder="Thema oder Synonym suchen…"
+                       class="mt-2 mb-2 w-full rounded-md border border-slate-300 px-2 py-1 text-sm"
+                       data-themensuche="admin-themenbaum-{{ teilaufgabe.pk }}">
+                <div id="admin-themenbaum-{{ teilaufgabe.pk }}" class="max-h-64 overflow-y-auto">
+                  {% include "editor/_themenbaum.html" with themen=wurzelthemen teilaufgabe_pk=teilaufgabe.pk ausgewaehlte_ids=daten.ausgewaehlte_ids feld_name=daten.form.themen.html_name %}
+                </div>
+              </details>
+            </div>
+
+            <button type="submit" class="rounded-md bg-slate-800 px-3 py-2 text-sm font-medium text-white hover:bg-slate-700">
+              Speichern
+            </button>
+          </form>
+
+          {% if letzte_aenderung %}
+            <p class="mt-2 text-xs text-slate-500">
+              Zuletzt geändert: {{ letzte_aenderung.zeitpunkt }} von {{ letzte_aenderung.admin.anzeigename }}
+            </p>
+          {% endif %}
+        </li>
+        {% endwith %}
+      {% empty %}
+        <li class="text-sm text-slate-500">Keine Teilaufgaben.</li>
+      {% endfor %}
+    </ul>
+  </section>
+{% empty %}
+  <p class="text-slate-500">Keine Aufgaben vorhanden.</p>
+{% endfor %}
+
+<script src="{% static 'js/vorschlag_chips.js' %}" defer></script>
+<script src="{% static 'js/themensuche.js' %}" defer></script>
+{% endblock %}

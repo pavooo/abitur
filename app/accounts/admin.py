@@ -1,7 +1,7 @@
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin
 
-from .models import Lehrkraft, Zugangscode
+from .models import Lehrkraft, Loeschprotokoll, Zugangscode
 
 
 @admin.register(Lehrkraft)
@@ -26,3 +26,10 @@ class ZugangscodeAdmin(admin.ModelAdmin):
     list_display = ["bezeichnung", "fach", "ablaufdatum", "gesperrt", "erstellt_am"]
     list_filter = ["fach", "gesperrt"]
     readonly_fields = ["code_hash", "erstellt_am"]
+
+
+@admin.register(Loeschprotokoll)
+class LoeschprotokollAdmin(admin.ModelAdmin):
+    list_display = ["art", "beschreibung", "admin", "zeitpunkt"]
+    list_filter = ["art"]
+    readonly_fields = ["admin", "art", "beschreibung", "zeitpunkt"]

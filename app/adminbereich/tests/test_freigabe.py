@@ -1,8 +1,12 @@
+import itertools
+
 import pytest
 from accounts.models import Lehrkraft
 from archiv.models import Fach, Klausur
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.urls import reverse
+
+_jahr_zaehler = itertools.count(2024)
 
 
 def dummy_pdf(name="klausur.pdf"):
@@ -37,16 +41,16 @@ def admin_client(client, db, fach):
     return client
 
 
-def erstelle_eingereichte_klausur(fach, ersteller, variante=""):
+def erstelle_eingereichte_klausur(fach, ersteller):
+    jahr = next(_jahr_zaehler)
     return Klausur.objects.create(
         fach=fach,
-        jahr=2024,
+        jahr=jahr,
         kursart=Klausur.Kursart.LK,
         termin=Klausur.Termin.HAUPTTERMIN,
-        variante=variante,
         titel="Analysis",
         hilfsmittel=Klausur.Hilfsmittel.TR,
-        pdf=dummy_pdf(f"eingereicht-{variante}.pdf"),
+        pdf=dummy_pdf(f"eingereicht-{jahr}.pdf"),
         status=Klausur.Status.EINGEREICHT,
         ersteller=ersteller,
     )
@@ -55,15 +59,14 @@ def erstelle_eingereichte_klausur(fach, ersteller, variante=""):
 @pytest.mark.django_db
 class TestFreigabeListe:
     def test_zeigt_nur_eingereichte_klausuren(self, admin_client, fach, andere_lehrkraft):
-        eingereicht = erstelle_eingereichte_klausur(fach, andere_lehrkraft, variante="a")
+        eingereicht = erstelle_eingereichte_klausur(fach, andere_lehrkraft)
         entwurf = Klausur.objects.create(
             fach=fach,
-            jahr=2024,
+            jahr=eingereicht.jahr,
             kursart=Klausur.Kursart.LK,
             termin=Klausur.Termin.HAUPTTERMIN,
-            variante="entwurf",
             titel="Noch nicht fertig",
-            hilfsmittel=Klausur.Hilfsmittel.TR,
+            hilfsmittel=Klausur.Hilfsmittel.CAS,
             pdf=dummy_pdf("entwurf.pdf"),
             status=Klausur.Status.ENTWURF,
             ersteller=andere_lehrkraft,
@@ -81,7 +84,7 @@ class TestFreigabeDetail:
     def test_zeigt_freigeben_und_ablehnen_bei_eingereichter_klausur(
         self, admin_client, fach, andere_lehrkraft
     ):
-        klausur = erstelle_eingereichte_klausur(fach, andere_lehrkraft, variante="anzeigen")
+        klausur = erstelle_eingereichte_klausur(fach, andere_lehrkraft)
 
         response = admin_client.get(reverse("adminbereich:freigabe_detail", args=[klausur.pk]))
 
@@ -91,7 +94,7 @@ class TestFreigabeDetail:
         assert "Ablehnen" in inhalt
 
     def test_freigeben_setzt_status_freigegeben(self, admin_client, fach, andere_lehrkraft):
-        klausur = erstelle_eingereichte_klausur(fach, andere_lehrkraft, variante="freigeben")
+        klausur = erstelle_eingereichte_klausur(fach, andere_lehrkraft)
 
         admin_client.post(
             reverse("adminbereich:freigabe_detail", args=[klausur.pk]), {"aktion": "freigeben"}
@@ -101,7 +104,7 @@ class TestFreigabeDetail:
         assert klausur.status == Klausur.Status.FREIGEGEBEN
 
     def test_ablehnen_erfordert_kommentar(self, admin_client, fach, andere_lehrkraft):
-        klausur = erstelle_eingereichte_klausur(fach, andere_lehrkraft, variante="ablehnen-leer")
+        klausur = erstelle_eingereichte_klausur(fach, andere_lehrkraft)
 
         admin_client.post(
             reverse("adminbereich:freigabe_detail", args=[klausur.pk]),
@@ -114,7 +117,7 @@ class TestFreigabeDetail:
     def test_ablehnen_mit_kommentar_setzt_status_und_kommentar(
         self, admin_client, fach, andere_lehrkraft
     ):
-        klausur = erstelle_eingereichte_klausur(fach, andere_lehrkraft, variante="ablehnen")
+        klausur = erstelle_eingereichte_klausur(fach, andere_lehrkraft)
 
         admin_client.post(
             reverse("adminbereich:freigabe_detail", args=[klausur.pk]),
@@ -131,7 +134,7 @@ class TestFreigabeDetail:
             email="deutsch@schule.de", password="s3hrGeheim!", status=Lehrkraft.Status.AKTIV
         )
         fachfremde_lehrkraft.faecher.set([anderes_fach])
-        klausur = erstelle_eingereichte_klausur(anderes_fach, fachfremde_lehrkraft, variante="x")
+        klausur = erstelle_eingereichte_klausur(anderes_fach, fachfremde_lehrkraft)
 
         response = admin_client.get(reverse("adminbereich:freigabe_detail", args=[klausur.pk]))
 
@@ -140,7 +143,7 @@ class TestFreigabeDetail:
     def test_bereits_freigegebene_klausur_kann_nicht_erneut_freigegeben_werden(
         self, admin_client, fach, andere_lehrkraft
     ):
-        klausur = erstelle_eingereichte_klausur(fach, andere_lehrkraft, variante="schon-fertig")
+        klausur = erstelle_eingereichte_klausur(fach, andere_lehrkraft)
         klausur.status = Klausur.Status.FREIGEGEBEN
         klausur.save(update_fields=["status"])
 

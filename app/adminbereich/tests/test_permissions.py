@@ -31,6 +31,8 @@ ADMIN_URLS = [
     "adminbereich:import_hochladen",
     "adminbereich:import_protokoll_liste",
     "adminbereich:nachschreib_protokoll_liste",
+    "adminbereich:klausur_liste",
+    "adminbereich:aenderungsprotokoll_liste",
 ]
 
 

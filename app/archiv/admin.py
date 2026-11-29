@@ -1,6 +1,16 @@
 from django.contrib import admin
 
-from .models import Aufgabe, Bereich, Fach, Klausur, NachschreibZugriff, Teilaufgabe, Thema
+from .models import (
+    AenderungsProtokoll,
+    Aufgabe,
+    Bereich,
+    Fach,
+    Klausur,
+    NachschreibZugriff,
+    PdfTeildatei,
+    Teilaufgabe,
+    Thema,
+)
 
 
 @admin.register(Fach)
@@ -29,7 +39,6 @@ class KlausurAdmin(admin.ModelAdmin):
         "jahr",
         "kursart",
         "termin",
-        "variante",
         "hilfsmittel",
         "status",
         "ersteller",
@@ -46,7 +55,7 @@ class TeilaufgabeInline(admin.TabularInline):
 
 @admin.register(Aufgabe)
 class AufgabeAdmin(admin.ModelAdmin):
-    list_display = ["klausur", "nummer", "kontext", "pruefungsteil", "aufgabenbereich"]
+    list_display = ["klausur", "nummer", "pruefungsteil", "aufgabenbereich"]
     list_filter = ["klausur__fach", "pruefungsteil", "aufgabenbereich"]
     inlines = [TeilaufgabeInline]
 
@@ -60,8 +69,21 @@ class TeilaufgabeAdmin(admin.ModelAdmin):
 
 @admin.register(Bereich)
 class BereichAdmin(admin.ModelAdmin):
-    list_display = ["seite", "aufgabe", "teilaufgabe"]
-    list_filter = ["aufgabe__klausur__fach"]
+    list_display = ["seite", "aufgabe", "teilaufgabe", "zu_pruefen"]
+    list_filter = ["aufgabe__klausur__fach", "zu_pruefen"]
+
+
+@admin.register(PdfTeildatei)
+class PdfTeildateiAdmin(admin.ModelAdmin):
+    list_display = ["klausur", "zielfeld", "reihenfolge", "original_dateiname", "seitenzahl"]
+    list_filter = ["zielfeld"]
+
+
+@admin.register(AenderungsProtokoll)
+class AenderungsProtokollAdmin(admin.ModelAdmin):
+    list_display = ["teilaufgabe", "feld", "admin", "zeitpunkt"]
+    list_filter = ["feld", "admin"]
+    readonly_fields = ["admin", "teilaufgabe", "feld", "alter_wert", "neuer_wert", "zeitpunkt"]
 
 
 @admin.register(NachschreibZugriff)

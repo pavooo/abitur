@@ -19,7 +19,10 @@
       "enum": ["haupttermin", "nachschreibtermin"],
       "description": "Pflichtfeld. Im Zweifel nie 'haupttermin' setzen."
     },
-    "variante": { "type": "string", "default": "" },
+    "variante": {
+      "type": "string",
+      "description": "Veraltet und entfernt (CLAUDE.md, Abschnitt Datenmodell). Weiterhin als Feld erlaubt, damit ältere Pakete nicht abgelehnt werden – wird beim Import ignoriert (Vorschau zeigt einen Hinweis, keinen Fehler)."
+    },
     "titel": { "type": "string", "minLength": 1 },
     "hilfsmittel": { "type": "string", "enum": ["TR", "CAS"] },
     "aufgaben": {
@@ -35,7 +38,10 @@
       "additionalProperties": false,
       "properties": {
         "nummer": { "type": "integer", "minimum": 1 },
-        "kontext": { "type": "string", "default": "" },
+        "kontext": {
+          "type": "string",
+          "description": "Veraltet und entfernt (CLAUDE.md, Abschnitt Datenmodell). Weiterhin als Feld erlaubt, damit ältere Pakete nicht abgelehnt werden – wird beim Import ignoriert (Vorschau zeigt einen Hinweis, keinen Fehler)."
+        },
         "seiten": {
           "type": "array",
           "items": { "type": "integer", "minimum": 1 },

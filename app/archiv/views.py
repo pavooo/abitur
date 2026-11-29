@@ -120,6 +120,23 @@ def suche(request):
     return render(request, template, kontext_daten)
 
 
+def _breadcrumb_fuer(kennung, themen):
+    """Brotkrumenpfad vom Wurzelthema bis zum gewählten Thema (CLAUDE.md, Abschnitt
+    Suche → Themenbrowser), z. B. „Analysis › Differentialrechnung › Wendepunkte ›
+    Interpretation“. `themen` ist bereits auf die sichtbaren Fächer eingeschränkt, lädt
+    also keine weiteren Datenbankabfragen für die Vorfahren nach."""
+    je_kennung = {thema.kennung: thema for thema in themen}
+    je_id = {thema.id: thema for thema in themen}
+    aktuelles = je_kennung.get(kennung)
+    if aktuelles is None:
+        return ""
+    pfad = []
+    while aktuelles is not None:
+        pfad.append(aktuelles.name)
+        aktuelles = je_id.get(aktuelles.eltern_id)
+    return " › ".join(reversed(pfad))
+
+
 def themenbrowser(request):
     kontext = sichtbarkeitskontext_fuer(request)
     themen = list(Thema.objects.filter(fach_id__in=kontext.fach_ids).order_by("kennung"))
@@ -127,6 +144,8 @@ def themenbrowser(request):
 
     ausgewaehlte_kennung = request.GET.get("thema", "")
     seite_obj = None
+    breadcrumb = ""
+    trefferzahl = 0
     if ausgewaehlte_kennung:
         queryset = (
             Teilaufgabe.objects.sichtbar_fuer(request)
@@ -135,17 +154,21 @@ def themenbrowser(request):
             .prefetch_related("themen")
             .order_by("-aufgabe__klausur__jahr")
         )
+        trefferzahl = queryset.count()
         gruppen = _nach_klausur_gruppieren(queryset[:TREFFER_OBERGRENZE])
         paginator = Paginator(gruppen, TREFFER_PRO_SEITE)
         seite_obj = paginator.get_page(request.GET.get("seite", 1))
+        breadcrumb = _breadcrumb_fuer(ausgewaehlte_kennung, themen)
 
     kontext_daten = {
         "wurzelthemen": wurzelthemen,
         "ausgewaehlte_kennung": ausgewaehlte_kennung,
+        "breadcrumb": breadcrumb,
+        "trefferzahl": trefferzahl,
         "seite_obj": seite_obj,
         "g": request.GET,
     }
-    template = "archiv/_treffer_liste.html" if request.htmx else "archiv/themenbrowser.html"
+    template = "archiv/_themenbrowser_treffer.html" if request.htmx else "archiv/themenbrowser.html"
     return render(request, template, kontext_daten)
 
 

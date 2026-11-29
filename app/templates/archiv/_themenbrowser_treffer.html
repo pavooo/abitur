@@ -1,0 +1,19 @@
+{% if ausgewaehlte_kennung %}
+  <div class="mb-4 rounded-lg border border-slate-200 bg-slate-50 p-4">
+    <p class="text-sm text-slate-600">{{ breadcrumb }}</p>
+    <div class="mt-1 flex items-center justify-between gap-2">
+      <p class="text-sm font-medium text-slate-800">{{ trefferzahl }} Treffer</p>
+      <a href="{% url 'archiv:themenbrowser' %}"
+         hx-get="{% url 'archiv:themenbrowser' %}"
+         hx-target="#treffer"
+         hx-push-url="true"
+         hx-swap="innerHTML show:window:top"
+         class="shrink-0 text-sm text-slate-600 underline">
+        Auswahl aufheben
+      </a>
+    </div>
+  </div>
+  {% include "archiv/_treffer_liste.html" %}
+{% else %}
+  <p class="text-sm text-slate-500">Thema auswählen, um passende Teilaufgaben zu sehen.</p>
+{% endif %}

@@ -1,4 +1,5 @@
 import datetime
+import itertools
 from types import SimpleNamespace
 
 import pytest
@@ -36,7 +37,6 @@ def klausur_haupttermin(fach_mathe):
         jahr=2024,
         kursart=Klausur.Kursart.LK,
         termin=Klausur.Termin.HAUPTTERMIN,
-        variante="A",
         titel="Analysis",
         hilfsmittel=Klausur.Hilfsmittel.TR,
         pdf=dummy_pdf("haupttermin.pdf"),
@@ -50,7 +50,6 @@ def klausur_nachschreibtermin(fach_mathe):
         jahr=2024,
         kursart=Klausur.Kursart.LK,
         termin=Klausur.Termin.NACHSCHREIBTERMIN,
-        variante="A",
         titel="Analysis (Nachschreiber)",
         hilfsmittel=Klausur.Hilfsmittel.TR,
         pdf=dummy_pdf("nachschreiber.pdf"),
@@ -64,25 +63,28 @@ def klausur_anderes_fach(fach_deutsch):
         jahr=2024,
         kursart=Klausur.Kursart.LK,
         termin=Klausur.Termin.HAUPTTERMIN,
-        variante="",
         titel="Lyrik",
         hilfsmittel=Klausur.Hilfsmittel.TR,
         pdf=dummy_pdf("deutsch.pdf"),
     )
 
 
-def erstelle_klausur(fach, *, status=Klausur.Status.FREIGEGEBEN, ersteller=None, variante=""):
+_jahr_zaehler = itertools.count(2024)
+
+
+def erstelle_klausur(fach, *, status=Klausur.Status.FREIGEGEBEN, ersteller=None):
     """Für Tests rund um den Freigabe-Status (siehe CLAUDE.md, Abschnitt Lehrkraft-Editor).
-    Variante muss je Test eindeutig sein, da Fach+Jahr+Kursart+Termin+Variante eindeutig ist."""
+    Jeder Aufruf bekommt ein frisches `jahr`, da Fach+Jahr+Kursart+Termin+Hilfsmittel
+    eindeutig ist und mehrere Test-Klausuren sonst kollidieren würden."""
+    jahr = next(_jahr_zaehler)
     return Klausur.objects.create(
         fach=fach,
-        jahr=2024,
+        jahr=jahr,
         kursart=Klausur.Kursart.LK,
         termin=Klausur.Termin.HAUPTTERMIN,
-        variante=variante,
         titel="Analysis",
         hilfsmittel=Klausur.Hilfsmittel.TR,
-        pdf=dummy_pdf(f"status-{status}-{variante}.pdf"),
+        pdf=dummy_pdf(f"status-{status}-{jahr}.pdf"),
         status=status,
         ersteller=ersteller,
     )
@@ -92,7 +94,6 @@ def erstelle_aufgabe(klausur, nummer=1):
     return Aufgabe.objects.create(
         klausur=klausur,
         nummer=nummer,
-        kontext="Kontext",
         seite_von=1,
         seite_bis=2,
         pruefungsteil=Aufgabe.Pruefungsteil.MIT_HILFSMITTELN,

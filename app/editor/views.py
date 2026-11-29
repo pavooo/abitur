@@ -2,21 +2,22 @@ import json
 from pathlib import Path
 from uuid import uuid4
 
-from archiv.models import Aufgabe, Bereich, Klausur, Teilaufgabe, Thema
+from archiv.models import Aufgabe, Bereich, Klausur, PdfTeildatei, Teilaufgabe, Thema
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.db import models
+from django.core.files.base import ContentFile
+from django.db import models, transaction
 from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.html import json_script
 from django.views.decorators.http import require_POST
 
 from . import option_c as option_c_modul
-from . import pdf_text, vollstaendigkeit, vorschlaege
+from . import pdf_merge, pdf_sicherheit, pdf_text, vollstaendigkeit, vorschlaege
 from .forms import (
     AufgabeForm,
+    DateiUploadForm,
     MetadatenForm,
-    PdfUploadForm,
     TeilaufgabeDetailForm,
     TeilaufgabeErstellenForm,
 )
@@ -67,11 +68,214 @@ def _hole_bereich_ziel(klausur, request):
 def _seitenbereich_aktualisieren(aufgabe) -> None:
     """Hält `Aufgabe.seite_von`/`seite_bis` synchron zu ihren Bereichen (siehe
     CLAUDE.md, Abschnitt Lehrkraft-Editor): im Editor nicht manuell erfasst, sondern
-    aus dem Min/Max der markierten Seiten abgeleitet. Ohne Bereiche wieder leer."""
-    grenzen = aufgabe.bereiche.aggregate(von=models.Min("seite"), bis=models.Max("seite"))
+    aus dem Min/Max der markierten Seiten abgeleitet. Ohne Bereiche wieder leer.
+    Bereiche mit Flag „zu prüfen“ (CLAUDE.md, Abschnitt Mehrdatei-Upload) tragen nicht
+    bei, da ihre Seite nach einer Umsortierung nicht mehr verlässlich ist."""
+    grenzen = aufgabe.bereiche.filter(zu_pruefen=False).aggregate(
+        von=models.Min("seite"), bis=models.Max("seite")
+    )
     aufgabe.seite_von = grenzen["von"]
     aufgabe.seite_bis = grenzen["bis"]
     aufgabe.save(update_fields=["seite_von", "seite_bis"])
+
+
+def _teilaufgabe_seite_aktualisieren(teilaufgabe) -> None:
+    """Analog zu `_seitenbereich_aktualisieren`, aber für `Teilaufgabe.seite` (ein
+    einzelner Wert statt eines Bereichs) – wird nach einer Umsortierung der
+    PDF-Teildateien aufgerufen. Anders als `_teilaufgabe_vorschlaege_aktualisieren`
+    extrahiert dies bewusst keinen Text neu: ein bereits erfasster, ggf. von Hand
+    angepasster Text soll dabei nicht überschrieben werden."""
+    seiten = [b.seite for b in teilaufgabe.bereiche.filter(zu_pruefen=False)]
+    teilaufgabe.seite = min(seiten) if seiten else None
+    teilaufgabe.save(update_fields=["seite"])
+
+
+def _seiten_mapping(teildateien_in_reihenfolge) -> dict:
+    """{teildatei_id: (erste_seite, letzte_seite)} im Gesamt-PDF (1-indiziert),
+    abgeleitet aus Reihenfolge und Seitenzahl der Teildateien."""
+    mapping = {}
+    seite = 1
+    for teildatei in teildateien_in_reihenfolge:
+        mapping[teildatei.pk] = (seite, seite + teildatei.seitenzahl - 1)
+        seite += teildatei.seitenzahl
+    return mapping
+
+
+def _finde_teildatei_fuer_seite(mapping: dict, seite: int):
+    """Liefert `(teildatei_id, versatz)` der Teildatei, in der `seite` lag – `versatz`
+    ist die 0-indizierte Position innerhalb dieser Teildatei. `(None, None)`, falls
+    keine Teildatei im Mapping diese Seite enthält."""
+    for teildatei_id, (start, ende) in mapping.items():
+        if start <= seite <= ende:
+            return teildatei_id, seite - start
+    return None, None
+
+
+def _bereiche_neu_zuordnen(klausur, alte_mapping: dict, neue_mapping: dict) -> None:
+    """Passt `Bereich.seite` aller Bereiche der Klausur an eine neue Seitenzuordnung
+    an (CLAUDE.md, Abschnitt Mehrdatei-Upload): Bereiche, deren Teildatei unverändert
+    vorhanden ist, werden auf ihre neue Seite verschoben. War die ursprüngliche
+    Teildatei nicht eindeutig bestimmbar oder wurde sie entfernt, wird der Bereich statt
+    einer (ggf. falschen) Verschiebung mit „zu prüfen“ markiert."""
+    bereiche = Bereich.objects.filter(
+        models.Q(aufgabe__klausur=klausur) | models.Q(teilaufgabe__aufgabe__klausur=klausur)
+    )
+    betroffene_aufgaben = set()
+    betroffene_teilaufgaben = set()
+    for bereich in bereiche:
+        teildatei_id, versatz = _finde_teildatei_fuer_seite(alte_mapping, bereich.seite)
+        if teildatei_id is None or teildatei_id not in neue_mapping:
+            bereich.zu_pruefen = True
+            bereich.save(update_fields=["zu_pruefen"])
+        else:
+            neuer_start, _ = neue_mapping[teildatei_id]
+            bereich.seite = neuer_start + versatz
+            bereich.zu_pruefen = False
+            bereich.save(update_fields=["seite", "zu_pruefen"])
+        if bereich.aufgabe_id:
+            betroffene_aufgaben.add(bereich.aufgabe_id)
+        if bereich.teilaufgabe_id:
+            betroffene_teilaufgaben.add(bereich.teilaufgabe_id)
+
+    for aufgabe in Aufgabe.objects.filter(pk__in=betroffene_aufgaben):
+        _seitenbereich_aktualisieren(aufgabe)
+    for teilaufgabe in Teilaufgabe.objects.filter(pk__in=betroffene_teilaufgaben):
+        _teilaufgabe_seite_aktualisieren(teilaufgabe)
+
+
+def _klausur_feldname(zielfeld: str) -> str:
+    return "pdf" if zielfeld == PdfTeildatei.Zielfeld.PDF else "erwartungshorizont_pdf"
+
+
+def _merge_und_speichern(klausur, zielfeld: str, teildateien_in_reihenfolge) -> None:
+    """Führt die Teildateien eines Zielfelds in ihrer aktuellen Reihenfolge per
+    PyMuPDF zu einem Gesamt-PDF zusammen (CLAUDE.md, Abschnitt Mehrdatei-Upload) und
+    speichert es in `klausur.pdf` bzw. `klausur.erwartungshorizont_pdf`. Ohne
+    verbleibende Teildateien wird das Zielfeld wieder leer."""
+    feldname = _klausur_feldname(zielfeld)
+    feld = getattr(klausur, feldname)
+
+    if not teildateien_in_reihenfolge:
+        feld.delete(save=False)
+        klausur.save(update_fields=[feldname])
+        return
+
+    inhalte = []
+    for teildatei in teildateien_in_reihenfolge:
+        teildatei.datei.seek(0)
+        inhalte.append(teildatei.datei.read())
+    gesamt = pdf_merge.fuege_zusammen(inhalte)
+
+    endung = "-ewh.pdf" if zielfeld == PdfTeildatei.Zielfeld.ERWARTUNGSHORIZONT else ".pdf"
+    feld.save(f"{uuid4().hex}{endung}", ContentFile(gesamt), save=False)
+    klausur.save(update_fields=[feldname])
+
+
+def _pruefe_zielfeld(zielfeld: str) -> None:
+    if zielfeld not in PdfTeildatei.Zielfeld.values:
+        raise Http404("Unbekanntes Zielfeld.")
+
+
+@transaction.atomic
+def _dateien_hinzufuegen(klausur, zielfeld: str, dateien) -> None:
+    """Fügt neu hochgeladene Dateien am Ende der bestehenden Teildateien dieses
+    Zielfelds an (CLAUDE.md, Abschnitt Mehrdatei-Upload). Da neue Dateien stets ans
+    Ende angehängt werden, verschiebt sich die Seite keines bestehenden Bereichs –
+    eine Neuzuordnung ist daher nur bei Entfernen/Umsortieren nötig. Größen- und
+    Seitenlimit werden gegen die Summe aus bestehenden und neuen Dateien geprüft,
+    bevor irgendetwas gespeichert wird."""
+    bestehende = list(klausur.pdf_teildateien.filter(zielfeld=zielfeld).order_by("reihenfolge"))
+    seitenzahlen = [pdf_sicherheit.pruefe_pdf_format(datei) for datei in dateien]
+
+    gesamt_seiten = sum(t.seitenzahl for t in bestehende) + sum(seitenzahlen)
+    gesamt_bytes = sum(t.datei.size for t in bestehende) + sum(datei.size for datei in dateien)
+    pdf_sicherheit.pruefe_limit(gesamt_seiten, gesamt_bytes)
+
+    naechste_reihenfolge = len(bestehende)
+    neue = []
+    for i, (datei, seitenzahl) in enumerate(zip(dateien, seitenzahlen, strict=True)):
+        teildatei = PdfTeildatei(
+            klausur=klausur,
+            zielfeld=zielfeld,
+            reihenfolge=naechste_reihenfolge + i,
+            original_dateiname=datei.name,
+            seitenzahl=seitenzahl,
+        )
+        teildatei.datei.save(f"{uuid4().hex}.pdf", datei, save=False)
+        teildatei.save()
+        neue.append(teildatei)
+
+    _merge_und_speichern(klausur, zielfeld, bestehende + neue)
+
+
+def _reihenfolge_kompakt_setzen(teildateien) -> None:
+    """Setzt `reihenfolge` der gegebenen Teildateien (alle desselben Klausur/Zielfelds)
+    auf ihre Position in der Liste (0-indiziert), über einen Zwischenwert in zwei
+    Durchgängen: ein Tausch oder eine Kompaktierung in einem einzigen `bulk_update`
+    würde die Unique-Constraint (klausur, zielfeld, reihenfolge) zwischenzeitlich
+    verletzen – Postgres prüft eine nicht-aufgeschobene Constraint pro Zeile, nicht
+    erst nach dem gesamten UPDATE-Statement."""
+    if not teildateien:
+        return
+    zwischenwert_start = max(t.reihenfolge for t in teildateien) + 1
+    for i, teildatei in enumerate(teildateien):
+        teildatei.reihenfolge = zwischenwert_start + i
+    PdfTeildatei.objects.bulk_update(teildateien, ["reihenfolge"])
+    for i, teildatei in enumerate(teildateien):
+        teildatei.reihenfolge = i
+    PdfTeildatei.objects.bulk_update(teildateien, ["reihenfolge"])
+
+
+@transaction.atomic
+def _datei_entfernen(klausur, zielfeld: str, teildatei_pk: int) -> None:
+    alte_reihenfolge = list(
+        klausur.pdf_teildateien.filter(zielfeld=zielfeld).order_by("reihenfolge")
+    )
+    entfernt = next((t for t in alte_reihenfolge if t.pk == teildatei_pk), None)
+    if entfernt is None:
+        raise Http404("Teildatei gehört nicht zu dieser Klausur.")
+    alte_mapping = _seiten_mapping(alte_reihenfolge)
+    neue_reihenfolge = [t for t in alte_reihenfolge if t.pk != teildatei_pk]
+
+    entfernt.datei.delete(save=False)
+    entfernt.delete()
+
+    _reihenfolge_kompakt_setzen(neue_reihenfolge)
+
+    if zielfeld == PdfTeildatei.Zielfeld.PDF:
+        neue_mapping = _seiten_mapping(neue_reihenfolge)
+        _bereiche_neu_zuordnen(klausur, alte_mapping, neue_mapping)
+
+    _merge_und_speichern(klausur, zielfeld, neue_reihenfolge)
+
+
+@transaction.atomic
+def _dateien_neu_sortieren(klausur, zielfeld: str, neue_pk_reihenfolge: list[int]) -> None:
+    alte_reihenfolge = list(
+        klausur.pdf_teildateien.filter(zielfeld=zielfeld).order_by("reihenfolge")
+    )
+    je_pk = {t.pk: t for t in alte_reihenfolge}
+    if set(neue_pk_reihenfolge) != set(je_pk):
+        raise Http404("Ungültige Reihenfolge.")
+
+    alte_mapping = _seiten_mapping(alte_reihenfolge)
+    neue_reihenfolge = [je_pk[pk] for pk in neue_pk_reihenfolge]
+    _reihenfolge_kompakt_setzen(neue_reihenfolge)
+
+    if zielfeld == PdfTeildatei.Zielfeld.PDF:
+        neue_mapping = _seiten_mapping(neue_reihenfolge)
+        _bereiche_neu_zuordnen(klausur, alte_mapping, neue_mapping)
+
+    _merge_und_speichern(klausur, zielfeld, neue_reihenfolge)
+
+
+def _verschobene_reihenfolge(aktuelle, teildatei_pk: int, richtung: str) -> list[int]:
+    pks = [t.pk for t in aktuelle]
+    i = pks.index(teildatei_pk)
+    j = i - 1 if richtung == "hoch" else i + 1
+    if 0 <= j < len(pks):
+        pks[i], pks[j] = pks[j], pks[i]
+    return pks
 
 
 def _teilaufgabe_vorschlaege_aktualisieren(teilaufgabe, klausur) -> dict:
@@ -161,26 +365,15 @@ def schritt1(request, pk=None):
 def schritt2(request, pk):
     klausur = _hole_bearbeitbare_klausur(request, pk)
 
-    if request.method == "POST":
-        form = PdfUploadForm(request.POST, request.FILES, hat_bereits_pdf=bool(klausur.pdf))
-        if form.is_valid():
-            if form.cleaned_data["pdf"] is not None:
-                klausur.pdf.save(f"{uuid4().hex}.pdf", form.cleaned_data["pdf"], save=False)
-            if form.cleaned_data["erwartungshorizont_pdf"] is not None:
-                klausur.erwartungshorizont_pdf.save(
-                    f"{uuid4().hex}-ewh.pdf",
-                    form.cleaned_data["erwartungshorizont_pdf"],
-                    save=False,
-                )
-            klausur.save()
-            # Zurück auf Schritt 2 (nicht automatisch weiter zu Schritt 3): die Aufgaben-
-            # und Bereichsmarkierung findet hier auf derselben Seite statt, sobald das
-            # PDF hochgeladen ist.
-            return redirect("editor:schritt2", pk=klausur.pk)
-    else:
-        form = PdfUploadForm(hat_bereits_pdf=bool(klausur.pdf))
-
-    kontext = {"form": form, "klausur": klausur}
+    kontext = {
+        "klausur": klausur,
+        "pdf_upload_form": DateiUploadForm(),
+        "ewh_upload_form": DateiUploadForm(),
+        "pdf_teildateien": list(klausur.pdf_teildateien.filter(zielfeld=PdfTeildatei.Zielfeld.PDF)),
+        "ewh_teildateien": list(
+            klausur.pdf_teildateien.filter(zielfeld=PdfTeildatei.Zielfeld.ERWARTUNGSHORIZONT)
+        ),
+    }
     if klausur.pdf:
         alle_bereiche = Bereich.objects.filter(aufgabe__klausur=klausur)
         kontext["aufgaben"] = klausur.aufgaben.prefetch_related("bereiche").order_by("nummer")
@@ -189,6 +382,65 @@ def schritt2(request, pk):
             [_bereich_als_dict(b) for b in alle_bereiche], "bereiche-daten"
         )
     return render(request, "editor/schritt2_pdf.html", kontext)
+
+
+@login_required
+@require_POST
+def dateien_hochladen(request, pk, zielfeld):
+    klausur = _hole_bearbeitbare_klausur(request, pk)
+    _pruefe_zielfeld(zielfeld)
+    form = DateiUploadForm(request.POST, request.FILES)
+    if form.is_valid():
+        try:
+            _dateien_hinzufuegen(klausur, zielfeld, form.cleaned_data["dateien"])
+        except pdf_sicherheit.PdfPruefungFehler as exc:
+            messages.error(request, str(exc))
+    else:
+        for fehler in form.errors.get("dateien", []):
+            messages.error(request, fehler)
+    return redirect("editor:schritt2", pk=klausur.pk)
+
+
+@login_required
+@require_POST
+def datei_loeschen(request, pk, zielfeld, teildatei_pk):
+    klausur = _hole_bearbeitbare_klausur(request, pk)
+    _pruefe_zielfeld(zielfeld)
+    _datei_entfernen(klausur, zielfeld, teildatei_pk)
+    return redirect("editor:schritt2", pk=klausur.pk)
+
+
+@login_required
+@require_POST
+def dateien_verschieben(request, pk, zielfeld, teildatei_pk):
+    klausur = _hole_bearbeitbare_klausur(request, pk)
+    _pruefe_zielfeld(zielfeld)
+    richtung = request.POST.get("richtung")
+    if richtung not in ("hoch", "runter"):
+        raise Http404("Ungültige Richtung.")
+
+    aktuelle = list(klausur.pdf_teildateien.filter(zielfeld=zielfeld).order_by("reihenfolge"))
+    if not any(t.pk == teildatei_pk for t in aktuelle):
+        raise Http404("Teildatei gehört nicht zu dieser Klausur.")
+
+    neue_pks = _verschobene_reihenfolge(aktuelle, teildatei_pk, richtung)
+    _dateien_neu_sortieren(klausur, zielfeld, neue_pks)
+    return redirect("editor:schritt2", pk=klausur.pk)
+
+
+@login_required
+@require_POST
+def dateien_sortieren(request, pk, zielfeld):
+    klausur = _hole_bearbeitbare_klausur(request, pk)
+    _pruefe_zielfeld(zielfeld)
+    roh = request.POST.get("reihenfolge", "")
+    try:
+        neue_pks = [int(teil) for teil in roh.split(",") if teil]
+    except ValueError:
+        raise Http404("Ungültige Reihenfolge.") from None
+
+    _dateien_neu_sortieren(klausur, zielfeld, neue_pks)
+    return redirect("editor:schritt2", pk=klausur.pk)
 
 
 @login_required

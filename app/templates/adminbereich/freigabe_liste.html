@@ -29,7 +29,7 @@
             {{ klausur.get_termin_display }}
           {% endif %}
         </td>
-        <td class="px-4 py-2">{{ klausur.ersteller.email|default:"–" }}</td>
+        <td class="px-4 py-2">{{ klausur.ersteller.anzeigename|default:"–" }}</td>
         <td class="px-4 py-2 text-right">
           <a href="{% url 'adminbereich:freigabe_detail' klausur.pk %}" class="text-slate-700 underline">Prüfen</a>
         </td>

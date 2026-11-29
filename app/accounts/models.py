@@ -37,6 +37,10 @@ class Lehrkraft(AbstractBaseUser, PermissionsMixin):
         AUSSTEHEND = "ausstehend", "Ausstehend"
         AKTIV = "aktiv", "Aktiv"
         GESPERRT = "gesperrt", "Gesperrt"
+        # Endgültig: keine Rückkehr von hier (CLAUDE.md, Abschnitt Lehrkräfte und
+        # Zugangscodes löschen). Wird nie direkt gesetzt, sondern nur über
+        # `anonymisieren()`.
+        GELOESCHT = "geloescht", "Gelöscht"
 
     email = models.EmailField("E-Mail-Adresse", unique=True)
     vorname = models.CharField("Vorname", max_length=100, blank=True)
@@ -82,6 +86,30 @@ class Lehrkraft(AbstractBaseUser, PermissionsMixin):
         if self.vorname or self.nachname:
             return f"{self.vorname} {self.nachname}".strip()
         return self.email
+
+    @property
+    def anzeigename(self):
+        """Überall dort verwenden, wo eine Lehrkraft angezeigt wird (auch über
+        Protokoll-Fremdschlüssel wie `NachschreibZugriff.lehrkraft` oder
+        `Klausur.ersteller`): zeigt nach `endgueltig_loeschen()` „gelöschte
+        Lehrkraft #<id>“ statt der (dann anonymisierten) E-Mail-Adresse."""
+        if self.status == self.Status.GELOESCHT:
+            return f"gelöschte Lehrkraft #{self.pk}"
+        return self.email
+
+    def endgueltig_loeschen(self):
+        """Anonymisierung in der bestehenden Datenbankzeile statt eines `DELETE`
+        (CLAUDE.md, Abschnitt Lehrkräfte und Zugangscodes löschen): so bleiben
+        Fremdschlüssel aus Protokollen gültig und weiterhin auswertbar, ohne
+        personenbezogene Daten zu enthalten. Endgültig – `status` kehrt von
+        `GELOESCHT` nie zurück. Beendet laufende Sessions automatisch über die
+        bestehende `LehrkraftSessionMiddleware` (prüft bereits „Status ≠ aktiv“)."""
+        self.email = f"geloescht-{self.pk}@geloescht.invalid"
+        self.vorname = ""
+        self.nachname = ""
+        self.set_unusable_password()
+        self.status = self.Status.GELOESCHT
+        self.save(update_fields=["email", "vorname", "nachname", "password", "status"])
 
 
 class Zugangscode(models.Model):
@@ -138,3 +166,34 @@ class Zugangscode(models.Model):
             if kandidat.code_pruefen(klartext_code):
                 return kandidat
         return None
+
+
+class Loeschprotokoll(models.Model):
+    """Protokoll jeder endgültigen Löschung eines Lehrkraft-Kontos oder Zugangscodes
+    (CLAUDE.md, Abschnitt Lehrkräfte und Zugangscodes löschen): welcher Admin, wann,
+    welches Konto – bewusst ohne personenbezogene Daten des gelöschten Kontos selbst
+    (ein Zugangscode enthält ohnehin keine; eine gelöschte Lehrkraft wird nur über ihre
+    ID benannt, nie über die – zum Zeitpunkt der Löschung ohnehin schon anonymisierte –
+    E-Mail-Adresse)."""
+
+    class Art(models.TextChoices):
+        LEHRKRAFT = "lehrkraft", "Lehrkraft-Konto"
+        ZUGANGSCODE = "zugangscode", "Zugangscode"
+
+    admin = models.ForeignKey(
+        Lehrkraft,
+        verbose_name="Admin",
+        on_delete=models.PROTECT,
+        related_name="ausgefuehrte_loeschungen",
+    )
+    art = models.CharField("Art", max_length=20, choices=Art.choices)
+    beschreibung = models.CharField("Beschreibung", max_length=255)
+    zeitpunkt = models.DateTimeField("Zeitpunkt", auto_now_add=True)
+
+    class Meta:
+        verbose_name = "Löschprotokoll"
+        verbose_name_plural = "Löschprotokolle"
+        ordering = ["-zeitpunkt"]
+
+    def __str__(self):
+        return f"{self.get_art_display()}: {self.beschreibung} ({self.zeitpunkt:%Y-%m-%d %H:%M})"

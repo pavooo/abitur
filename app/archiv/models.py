@@ -91,7 +91,6 @@ class Klausur(models.Model):
     jahr = models.PositiveSmallIntegerField("Jahr")
     kursart = models.CharField("Kursart", max_length=2, choices=Kursart.choices)
     termin = models.CharField("Termin", max_length=20, choices=Termin.choices)
-    variante = models.CharField("Variante", max_length=50, blank=True, default="")
     titel = models.CharField("Titel", max_length=200)
     hilfsmittel = models.CharField("Hilfsmittel", max_length=3, choices=Hilfsmittel.choices)
     pdf = models.FileField("Klausur-PDF", upload_to="klausuren/")
@@ -119,6 +118,19 @@ class Klausur(models.Model):
     )
     ablehnungskommentar = models.TextField("Ablehnungskommentar", blank=True)
     erstellt_am = models.DateTimeField(auto_now_add=True)
+    # Gesetzt, sobald ein Admin über die Themen-Pflege (CLAUDE.md, Abschnitt Themen-Pflege
+    # durch Admins) Themen/Operatoren/Anforderungsbereich einer Teilaufgabe dieser Klausur
+    # geändert hat – unabhängig vom Status. Dient nur der Warnung beim erneuten Paket-Import
+    # (siehe Abschnitt Import-Regeln); das eigentliche Protokoll ist `AenderungsProtokoll`.
+    manuell_geaendert_am = models.DateTimeField("Manuell geändert am", null=True, blank=True)
+    manuell_geaendert_von = models.ForeignKey(
+        "accounts.Lehrkraft",
+        verbose_name="Manuell geändert von",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="manuell_geaenderte_klausuren",
+    )
 
     objects = KlausurQuerySet.as_manager()
 
@@ -127,7 +139,7 @@ class Klausur(models.Model):
         verbose_name_plural = "Klausuren"
         constraints = [
             models.UniqueConstraint(
-                fields=["fach", "jahr", "kursart", "termin", "variante"],
+                fields=["fach", "jahr", "kursart", "termin", "hilfsmittel"],
                 name="eindeutige_klausur",
             ),
         ]
@@ -156,7 +168,6 @@ class Aufgabe(models.Model):
         Klausur, verbose_name="Klausur", on_delete=models.CASCADE, related_name="aufgaben"
     )
     nummer = models.PositiveSmallIntegerField("Nummer")
-    kontext = models.CharField("Kontext", max_length=200, blank=True)
     # Beim Admin-Import immer aus der JSON-Datei gesetzt (Pflichtfeld dort). Im
     # Lehrkraft-Editor dagegen zunächst leer und wird automatisch aus den Bereichen der
     # Aufgabe abgeleitet (Min/Max der Seiten), sobald die Lehrkraft Bereiche markiert hat.
@@ -275,6 +286,12 @@ class Bereich(models.Model):
     y0 = models.FloatField("y0")
     x1 = models.FloatField("x1")
     y1 = models.FloatField("y1")
+    # Gesetzt, wenn eine Umsortierung der PDF-Teildateien (CLAUDE.md, Abschnitt
+    # Mehrdatei-Upload) die Seiten verschoben hat und die neue Seite dieses Bereichs
+    # nicht eindeutig bestimmbar war (z. B. weil die Teildatei, in der er lag, entfernt
+    # wurde) – wird dann nicht still gelöscht oder falsch zugeordnet, sondern als Lücke
+    # in Schritt 4 sichtbar.
+    zu_pruefen = models.BooleanField("Zu prüfen", default=False)
 
     class Meta:
         verbose_name = "Bereich"
@@ -293,6 +310,85 @@ class Bereich(models.Model):
     def __str__(self):
         ziel = self.aufgabe or self.teilaufgabe
         return f"Bereich auf Seite {self.seite} ({ziel})"
+
+
+class PdfTeildatei(models.Model):
+    """Eine einzelne, von der Lehrkraft hochgeladene Ursprungsdatei (CLAUDE.md, Abschnitt
+    Mehrdatei-Upload), die mit anderen Teildateien desselben Zielfelds zu einem Gesamt-PDF
+    zusammengeführt wird (`pdf` oder `erwartungshorizont_pdf` der Klausur). Seitenangaben
+    und Bereiche im Editor beziehen sich ausschließlich auf dieses Gesamt-PDF."""
+
+    class Zielfeld(models.TextChoices):
+        PDF = "pdf", "Klausur-PDF"
+        ERWARTUNGSHORIZONT = "erwartungshorizont", "Erwartungshorizont"
+
+    klausur = models.ForeignKey(
+        Klausur,
+        verbose_name="Klausur",
+        on_delete=models.CASCADE,
+        related_name="pdf_teildateien",
+    )
+    zielfeld = models.CharField("Zielfeld", max_length=20, choices=Zielfeld.choices)
+    reihenfolge = models.PositiveSmallIntegerField("Reihenfolge")
+    original_dateiname = models.CharField("Original-Dateiname", max_length=255)
+    # Seitenzahl, die diese Teildatei zum Gesamt-PDF beiträgt – zusammen mit `reihenfolge`
+    # lässt sich daraus ableiten, welche Seiten im Gesamt-PDF aus welcher Datei stammen.
+    seitenzahl = models.PositiveSmallIntegerField("Seitenzahl")
+    datei = models.FileField("Datei", upload_to="klausur_teildateien/")
+
+    class Meta:
+        verbose_name = "PDF-Teildatei"
+        verbose_name_plural = "PDF-Teildateien"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["klausur", "zielfeld", "reihenfolge"],
+                name="eindeutige_teildatei_reihenfolge",
+            ),
+        ]
+        ordering = ["klausur", "zielfeld", "reihenfolge"]
+
+    def __str__(self):
+        return f"{self.original_dateiname} ({self.get_zielfeld_display()}, #{self.reihenfolge})"
+
+
+class AenderungsProtokoll(models.Model):
+    """Protokoll einer nachträglichen Nachkategorisierung durch einen Admin (CLAUDE.md,
+    Abschnitt Themen-Pflege durch Admins): Text, Punkte, Seite und Bereiche einer
+    Teilaufgabe bleiben dabei unangetastet, nur Themen/Operatoren/Anforderungsbereich
+    können sich ändern – je geändertem Feld ein eigener Eintrag."""
+
+    class Feld(models.TextChoices):
+        THEMEN = "themen", "Themen"
+        OPERATOREN = "operatoren", "Operatoren"
+        ANFORDERUNGSBEREICH = "anforderungsbereich", "Anforderungsbereich"
+
+    admin = models.ForeignKey(
+        "accounts.Lehrkraft",
+        verbose_name="Admin",
+        on_delete=models.PROTECT,
+        related_name="aenderungsprotokolle",
+    )
+    teilaufgabe = models.ForeignKey(
+        Teilaufgabe,
+        verbose_name="Teilaufgabe",
+        on_delete=models.CASCADE,
+        related_name="aenderungsprotokolle",
+    )
+    feld = models.CharField("Feld", max_length=20, choices=Feld.choices)
+    alter_wert = models.TextField("Alter Wert", blank=True)
+    neuer_wert = models.TextField("Neuer Wert", blank=True)
+    zeitpunkt = models.DateTimeField("Zeitpunkt", auto_now_add=True)
+
+    class Meta:
+        verbose_name = "Änderungsprotokoll"
+        verbose_name_plural = "Änderungsprotokolle"
+        ordering = ["-zeitpunkt"]
+
+    def __str__(self):
+        return (
+            f"{self.teilaufgabe} – {self.get_feld_display()}: "
+            f"{self.alter_wert!r} → {self.neuer_wert!r}"
+        )
 
 
 class NachschreibZugriff(models.Model):
