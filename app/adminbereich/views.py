@@ -66,7 +66,7 @@ def dashboard(request):
         "anzahl_lehrkraefte": Lehrkraft.objects.count(),
         "anzahl_faecher": Fach.objects.count(),
         "anzahl_codes": Zugangscode.objects.count(),
-        "anzahl_zur_freigabe": Klausur.objects.sichtbar_fuer(request)
+        "anzahl_zur_freigabe": Klausur.objects.sichtbar_fuer(request, admin_pruefung=True)
         .filter(status=Klausur.Status.EINGEREICHT)
         .count(),
     }
@@ -260,7 +260,7 @@ def zugangscode_loeschen(request, pk):
 def freigabe_liste(request):
     klausuren = (
         Klausur.objects.select_related("fach", "ersteller")
-        .sichtbar_fuer(request)
+        .sichtbar_fuer(request, admin_pruefung=True)
         .filter(status=Klausur.Status.EINGEREICHT)
     )
     return render(request, "adminbereich/freigabe_liste.html", {"klausuren": klausuren})
@@ -270,9 +270,14 @@ def freigabe_liste(request):
 def freigabe_detail(request, pk):
     # `sichtbar_fuer` beschränkt dies automatisch auf die Fächer des Admins (siehe
     # CLAUDE.md, Abschnitt Lehrkraft-Editor) – ein Admin kann so keine Klausur
-    # fachfremder Lehrkräfte freigeben oder ablehnen.
+    # fachfremder Lehrkräfte freigeben oder ablehnen. `admin_pruefung=True`, da gerade
+    # eingereichte (noch nicht freigegebene) Klausuren fremder Lehrkräfte hier geprüft
+    # werden müssen.
     klausur = get_object_or_404(
-        Klausur.objects.select_related("fach", "ersteller").sichtbar_fuer(request), pk=pk
+        Klausur.objects.select_related("fach", "ersteller").sichtbar_fuer(
+            request, admin_pruefung=True
+        ),
+        pk=pk,
     )
     ablehnen_form = AblehnenForm()
 
@@ -407,7 +412,7 @@ def klausur_liste(request):
     eigenen Fächer des Admins (und auf den Nachschreibmodus für Nachschreibtermine)."""
     klausuren = (
         Klausur.objects.select_related("fach", "ersteller")
-        .sichtbar_fuer(request)
+        .sichtbar_fuer(request, admin_pruefung=True)
         .order_by("-jahr", "fach")
     )
     return render(request, "adminbereich/klausur_liste.html", {"klausuren": klausuren})
@@ -455,7 +460,7 @@ def _teilaufgaben_formulare(klausur, aufgaben):
 @admin_erforderlich
 def themen_pflege(request, pk):
     klausur = get_object_or_404(
-        Klausur.objects.select_related("fach").sichtbar_fuer(request), pk=pk
+        Klausur.objects.select_related("fach").sichtbar_fuer(request, admin_pruefung=True), pk=pk
     )
     aufgaben = klausur.aufgaben.prefetch_related(
         "teilaufgaben__themen", "teilaufgaben__aenderungsprotokolle"
@@ -508,7 +513,7 @@ def _aenderungen_protokollieren(
 @require_POST
 def teilaufgabe_kategorisierung_speichern(request, pk, teilaufgabe_pk):
     klausur = get_object_or_404(
-        Klausur.objects.select_related("fach").sichtbar_fuer(request), pk=pk
+        Klausur.objects.select_related("fach").sichtbar_fuer(request, admin_pruefung=True), pk=pk
     )
     teilaufgabe = get_object_or_404(Teilaufgabe, pk=teilaufgabe_pk, aufgabe__klausur=klausur)
 

@@ -131,9 +131,13 @@ class TestKlausurSichtbarFuerStatus:
         )
         assert eingereicht_a not in Klausur.objects.sichtbar_fuer(lehrkraft_b)
 
-    def test_admin_sieht_eingereichte_klausuren_im_eigenen_fach(
+    def test_admin_sieht_fremde_eingereichte_klausur_standardmaessig_nicht(
         self, lehrkraft_request_factory, fach_mathe
     ):
+        """Regression: Entwürfe/eingereichte/abgelehnte Klausuren fremder Lehrkräfte
+        dürfen für Admins nicht in der allgemeinen Suche/im Themenbrowser auffindbar
+        sein (die dieselbe `sichtbar_fuer`-Methode ohne `admin_pruefung` nutzen) – nur
+        die erstellende Lehrkraft selbst sieht ihre eigenen unfertigen Klausuren."""
         lehrkraft = lehrkraft_request_factory(faecher=[fach_mathe])
         admin = lehrkraft_request_factory(faecher=[fach_mathe], ist_admin=True)
         eingereicht = erstelle_klausur(
@@ -141,7 +145,22 @@ class TestKlausurSichtbarFuerStatus:
             status=Klausur.Status.EINGEREICHT,
             ersteller=lehrkraft.user,
         )
-        assert eingereicht in Klausur.objects.sichtbar_fuer(admin)
+        assert eingereicht not in Klausur.objects.sichtbar_fuer(admin)
+
+    def test_admin_sieht_eingereichte_klausuren_im_eigenen_fach_bei_admin_pruefung(
+        self, lehrkraft_request_factory, fach_mathe
+    ):
+        """Die Admin-Prüf-/Verwaltungsansichten (Zur Freigabe, Klausuren-Verwaltung,
+        Themen-Pflege) fragen explizit mit `admin_pruefung=True` – dort müssen
+        eingereichte Klausuren fremder Lehrkräfte im eigenen Fach sichtbar sein."""
+        lehrkraft = lehrkraft_request_factory(faecher=[fach_mathe])
+        admin = lehrkraft_request_factory(faecher=[fach_mathe], ist_admin=True)
+        eingereicht = erstelle_klausur(
+            fach_mathe,
+            status=Klausur.Status.EINGEREICHT,
+            ersteller=lehrkraft.user,
+        )
+        assert eingereicht in Klausur.objects.sichtbar_fuer(admin, admin_pruefung=True)
 
     def test_admin_sieht_keine_eingereichten_klausuren_fachfremder_lehrkraft(
         self, lehrkraft_request_factory, fach_mathe, fach_deutsch
@@ -154,6 +173,8 @@ class TestKlausurSichtbarFuerStatus:
             ersteller=lehrkraft.user,
         )
         assert eingereicht not in Klausur.objects.sichtbar_fuer(admin)
+        # Fach-Beschränkung gilt auch bei `admin_pruefung=True` unverändert.
+        assert eingereicht not in Klausur.objects.sichtbar_fuer(admin, admin_pruefung=True)
 
     def test_sus_sieht_keine_aufgaben_unfreigegebener_klausur(self, sus_request, fach_mathe):
         entwurf = erstelle_klausur(fach_mathe, status=Klausur.Status.ENTWURF)

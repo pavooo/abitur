@@ -36,7 +36,7 @@ class Sichtbarkeitskontext:
     status_filter: models.Q
 
 
-def sichtbarkeitskontext_fuer(request) -> Sichtbarkeitskontext:
+def sichtbarkeitskontext_fuer(request, *, admin_pruefung: bool = False) -> Sichtbarkeitskontext:
     """Leitet aus dem Request ab, welche Fächer/Termine/Status sichtbar sein dürfen.
 
     SuS: nur das Fach ihres Zugangscodes, ausschließlich Haupttermin, ausschließlich
@@ -45,8 +45,15 @@ def sichtbarkeitskontext_fuer(request) -> Sichtbarkeitskontext:
     Nachschreibmodus (Session-Flag); freigegebene Klausuren plus eigene Entwürfe/
     eingereichte/abgelehnte Klausuren (eigene = `ersteller`). Admin-Lehrkräfte sind bei
     Fach und Termin bewusst nicht privilegiert – sie sehen wie jede Lehrkraft nur ihre
-    Fächer –, bei Status aber schon: sie sehen alle Status innerhalb ihrer Fächer, da sie
-    eingereichte Klausuren prüfen müssen (siehe Abschnitt Lehrkraft-Editor).
+    Fächer. Beim Status sind Admins standardmäßig ebenfalls NICHT privilegiert: sonst
+    wären fremde Entwürfe/eingereichte/abgelehnte Klausuren in der allgemeinen Suche,
+    im Themenbrowser und in der Jahres-/Trefferzahl-Filterliste für jeden Admin
+    auffindbar, nicht nur für die erstellende Lehrkraft. Nur wer explizit
+    `admin_pruefung=True` übergibt – die Admin-Prüf-/Verwaltungsansichten (Zur
+    Freigabe, Klausuren-Verwaltung, Themen-Pflege) sowie die davon verlinkte Datei-/
+    Vorschaubild-Auslieferung, die eingereichte Klausuren fremder Lehrkräfte vor der
+    Freigabe anzeigen/ausliefern müssen – sieht als Admin alle Status innerhalb der
+    eigenen Fächer (siehe Abschnitt Lehrkraft-Editor).
     Alles andere (anonym, keine gültige Session): nichts (Standard: verweigern).
     """
     sus_zugangscode = getattr(request, "sus_zugangscode", None)
@@ -65,7 +72,7 @@ def sichtbarkeitskontext_fuer(request) -> Sichtbarkeitskontext:
         else:
             erlaubte_termine = [Termin.HAUPTTERMIN]
 
-        if user.ist_admin:
+        if user.ist_admin and admin_pruefung:
             status_filter = models.Q()
         else:
             status_filter = models.Q(status=Status.FREIGEGEBEN) | models.Q(ersteller=user)

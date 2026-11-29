@@ -64,8 +64,8 @@ class Thema(models.Model):
 
 
 class KlausurQuerySet(models.QuerySet):
-    def sichtbar_fuer(self, request):
-        kontext = sichtbarkeitskontext_fuer(request)
+    def sichtbar_fuer(self, request, *, admin_pruefung: bool = False):
+        kontext = sichtbarkeitskontext_fuer(request, admin_pruefung=admin_pruefung)
         return self.filter(
             kontext.status_filter,
             fach_id__in=kontext.fach_ids,
@@ -150,8 +150,10 @@ class Klausur(models.Model):
 
 
 class AufgabeQuerySet(models.QuerySet):
-    def sichtbar_fuer(self, request):
-        return self.filter(klausur__in=Klausur.objects.sichtbar_fuer(request))
+    def sichtbar_fuer(self, request, *, admin_pruefung: bool = False):
+        return self.filter(
+            klausur__in=Klausur.objects.sichtbar_fuer(request, admin_pruefung=admin_pruefung)
+        )
 
 
 class Aufgabe(models.Model):
@@ -196,8 +198,10 @@ class Aufgabe(models.Model):
 
 
 class TeilaufgabeQuerySet(models.QuerySet):
-    def sichtbar_fuer(self, request):
-        return self.filter(aufgabe__in=Aufgabe.objects.sichtbar_fuer(request))
+    def sichtbar_fuer(self, request, *, admin_pruefung: bool = False):
+        return self.filter(
+            aufgabe__in=Aufgabe.objects.sichtbar_fuer(request, admin_pruefung=admin_pruefung)
+        )
 
     def in_thema(self, kennung):
         """Teilaufgaben, deren Thema `kennung` selbst ist oder einem seiner

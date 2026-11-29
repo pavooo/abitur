@@ -163,6 +163,37 @@ class TestHilfsmittelUndJahrFilter:
 
         assert list(response.context["jahre"]) == [2024, 2023, 2022]
 
+    def test_admin_sieht_entwurf_fremder_lehrkraft_nicht_in_jahresliste_oder_treffern(
+        self, lehrkraft_client_factory, fach_mathe
+    ):
+        """Regression: Ein Entwurf (noch nicht freigegeben) einer anderen Lehrkraft
+        wurde in der allgemeinen Suche bislang auch für Admins im selben Fach
+        auffindbar (Jahres-Filter und Treffer), nicht nur für die erstellende
+        Lehrkraft selbst."""
+        from accounts.models import Lehrkraft
+
+        andere_lehrkraft = Lehrkraft.objects.create_user(
+            email="andere@schule.de", password="s3hrGeheim!", status=Lehrkraft.Status.AKTIV
+        )
+        entwurf = Klausur.objects.create(
+            fach=fach_mathe,
+            jahr=2222,
+            kursart=Klausur.Kursart.LK,
+            termin=Klausur.Termin.HAUPTTERMIN,
+            titel="Testklausur",
+            hilfsmittel=Klausur.Hilfsmittel.CAS,
+            pdf=dummy_pdf("entwurf.pdf"),
+            status=Klausur.Status.ENTWURF,
+            ersteller=andere_lehrkraft,
+        )
+        erstelle_teilaufgabe(erstelle_aufgabe(entwurf))
+
+        admin_client = lehrkraft_client_factory(faecher=[fach_mathe], ist_admin=True)
+        response = admin_client.get(reverse("archiv:suche"))
+
+        assert 2222 not in list(response.context["jahre"])
+        assert entwurf not in _klausuren_aus_seite(response)
+
 
 @pytest.mark.django_db
 class TestThemenbrowserNachschreibPflicht:
@@ -369,6 +400,36 @@ class TestKlausurDateiUndVorschaubildNachschreibPflicht:
             reverse("archiv:klausur_datei", args=[klausur_haupttermin.pk, "unsinn"])
         )
         assert response.status_code == 404
+
+    def test_admin_kann_pdf_einer_eingereichten_klausur_fremder_lehrkraft_oeffnen(
+        self, lehrkraft_client_factory, fach_mathe
+    ):
+        """Admins dürfen eine eingereichte (noch nicht freigegebene) Klausur fremder
+        Lehrkräfte nicht in der allgemeinen Suche finden (siehe
+        `TestHilfsmittelUndJahrFilter`), müssen aber weiterhin über die Admin-
+        Prüfansicht (`adminbereich:freigabe_detail`) auf deren PDF zugreifen können, um
+        sie vor der Freigabe zu prüfen – `klausur_datei` erlaubt das gezielt."""
+        from accounts.models import Lehrkraft
+
+        andere_lehrkraft = Lehrkraft.objects.create_user(
+            email="andere2@schule.de", password="s3hrGeheim!", status=Lehrkraft.Status.AKTIV
+        )
+        eingereicht = Klausur.objects.create(
+            fach=fach_mathe,
+            jahr=2025,
+            kursart=Klausur.Kursart.LK,
+            termin=Klausur.Termin.HAUPTTERMIN,
+            titel="Zur Prüfung",
+            hilfsmittel=Klausur.Hilfsmittel.CAS,
+            pdf=dummy_pdf("zur-pruefung.pdf"),
+            status=Klausur.Status.EINGEREICHT,
+            ersteller=andere_lehrkraft,
+        )
+
+        admin_client = lehrkraft_client_factory(faecher=[fach_mathe], ist_admin=True)
+        response = admin_client.get(reverse("archiv:klausur_datei", args=[eingereicht.pk, "pdf"]))
+
+        assert response.status_code == 200
 
 
 @pytest.mark.django_db

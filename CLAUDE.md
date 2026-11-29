@@ -101,7 +101,13 @@ docker/, docker-compose.yml, .env.example
   Alle Views, Suche, Downloads, Vorschaubilder und Zählungen nutzen ausschließlich diese Methode.
   Mit dem Lehrkraft-Editor kommt der Freigabe-`status` als zweite Sichtbarkeitsdimension hinzu
   (siehe Abschnitt „Lehrkraft-Editor“); er wird ebenfalls ausschließlich hier geprüft, nicht in
-  einzelnen Views.
+  einzelnen Views. Admins sind dabei standardmäßig **nicht** privilegiert: Entwürfe/eingereichte/
+  abgelehnte Klausuren fremder Lehrkräfte dürfen in der allgemeinen Suche, im Themenbrowser und
+  in deren Filter-/Trefferzahlen nicht auffindbar sein – nur die erstellende Lehrkraft selbst
+  sieht ihre eigenen unfertigen Klausuren dort. Nur `sichtbar_fuer(request, admin_pruefung=True)`
+  – explizit genutzt von den Admin-Prüf-/Verwaltungsansichten (Zur Freigabe, Klausuren-
+  Verwaltung, Themen-Pflege) sowie der davon verlinkten Datei-/Vorschaubild-Auslieferung –
+  zeigt Admins alle Status innerhalb ihrer eigenen Fächer.
 - SuS erhalten Nachschreibklausuren **unter keinen Umständen**: nicht in Treffern,
   Trefferanzahlen, Filteroptionen, Vorschaubildern, Downloads oder Fehlermeldungen.
   Ein direkter Aufruf einer Nachschreib-URL liefert für SuS 404 (nicht 403).

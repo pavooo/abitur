@@ -186,7 +186,12 @@ def klausur_detail(request, pk):
 
 
 def klausur_datei(request, pk, art):
-    klausur = get_object_or_404(Klausur.objects.sichtbar_fuer(request), pk=pk)
+    # `admin_pruefung=True`: Admins müssen PDFs auch eingereichter Klausuren fremder
+    # Lehrkräfte öffnen können, um sie vor der Freigabe zu prüfen (verlinkt von
+    # `adminbereich:freigabe_detail`) – unabhängig davon, dass dieselbe Klausur in der
+    # allgemeinen Suche/im Themenbrowser für sie nicht auffindbar ist (siehe
+    # `archiv.sichtbarkeit.sichtbarkeitskontext_fuer`).
+    klausur = get_object_or_404(Klausur.objects.sichtbar_fuer(request, admin_pruefung=True), pk=pk)
 
     if art == "pdf":
         datei_feld = klausur.pdf
@@ -203,7 +208,7 @@ def klausur_datei(request, pk, art):
 
 
 def vorschaubild(request, pk, seite):
-    klausur = get_object_or_404(Klausur.objects.sichtbar_fuer(request), pk=pk)
+    klausur = get_object_or_404(Klausur.objects.sichtbar_fuer(request, admin_pruefung=True), pk=pk)
     protokolliere_falls_nachschreibklausur(request, klausur)
     pfad = vorschaubild_pfad(klausur, seite)
     return datei_ausliefern(pfad, pfad.name, content_type="image/png")
