@@ -33,6 +33,7 @@ urlpatterns = [
         name="nachschreib_protokoll_liste",
     ),
     path("klausuren/", views.klausur_liste, name="klausur_liste"),
+    path("klausuren/<int:pk>/loeschen/", views.klausur_loeschen, name="klausur_loeschen"),
     path("klausuren/<int:pk>/themen-pflege/", views.themen_pflege, name="themen_pflege"),
     path(
         "klausuren/<int:pk>/themen-pflege/<int:teilaufgabe_pk>/",

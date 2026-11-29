@@ -179,6 +179,7 @@ class Loeschprotokoll(models.Model):
     class Art(models.TextChoices):
         LEHRKRAFT = "lehrkraft", "Lehrkraft-Konto"
         ZUGANGSCODE = "zugangscode", "Zugangscode"
+        KLAUSUR = "klausur", "Klausur"
 
     admin = models.ForeignKey(
         Lehrkraft,

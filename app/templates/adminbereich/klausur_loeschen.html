@@ -1,0 +1,28 @@
+{% extends "adminbereich/base.html" %}
+
+{% block title %}Endgültig löschen – {{ klausur.titel }}{% endblock %}
+
+{% block admin_content %}
+<h1 class="mb-6 text-xl font-semibold text-red-700">Klausur endgültig löschen</h1>
+
+<div class="mb-6 rounded-md border border-red-200 bg-red-50 p-4 text-sm text-slate-700">
+  <p>
+    Dies löscht <strong>{{ klausur.titel }}</strong>
+    ({{ klausur.fach.kuerzel }} {{ klausur.jahr }} {{ klausur.get_kursart_display }},
+    Status {{ klausur.get_status_display }}) unwiderruflich inklusive aller Dateien
+    (Klausur-PDF, Erwartungshorizont, Aufgaben, Teilaufgaben). Eine Rückkehr aus diesem
+    Zustand ist nicht möglich.
+  </p>
+</div>
+
+<form method="post" class="max-w-lg space-y-4">
+  {% csrf_token %}
+  {% include "includes/form_fields.html" %}
+  <button type="submit" class="rounded-md bg-red-700 px-4 py-2 text-sm font-medium text-white hover:bg-red-800">
+    Endgültig löschen
+  </button>
+  <a href="{% url 'adminbereich:klausur_liste' %}" class="ml-2 text-sm text-brand-blue underline">
+    Abbrechen
+  </a>
+</form>
+{% endblock %}

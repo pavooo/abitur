@@ -29,6 +29,23 @@ class ImportUploadForm(TailwindFormMixin, forms.Form):
     paket = forms.FileField(label="Import-Paket (ZIP)")
 
 
+class KlausurLoeschenForm(TailwindFormMixin, forms.Form):
+    """Bestätigungsdialog für das endgültige Löschen eines Entwurfs/einer eingereichten/
+    abgelehnten Klausur: der Admin tippt den Titel ein, bevor inkl. Dateien gelöscht wird."""
+
+    titel_bestaetigung = forms.CharField(label="Titel der Klausur zur Bestätigung")
+
+    def __init__(self, *args, klausur, **kwargs):
+        super().__init__(*args, **kwargs)
+        self._klausur = klausur
+
+    def clean_titel_bestaetigung(self):
+        wert = self.cleaned_data["titel_bestaetigung"]
+        if wert != self._klausur.titel:
+            raise forms.ValidationError("Der eingegebene Titel stimmt nicht überein.")
+        return wert
+
+
 class AblehnenForm(TailwindFormMixin, forms.Form):
     kommentar = forms.CharField(
         label="Ablehnungskommentar", widget=forms.Textarea(attrs={"rows": 4})

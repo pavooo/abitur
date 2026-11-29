@@ -18,6 +18,7 @@ from .forms import (
     AblehnenForm,
     FachErstellenForm,
     ImportUploadForm,
+    KlausurLoeschenForm,
     LehrkraftFaecherForm,
     LehrkraftLoeschenForm,
     MassenbearbeitungForm,
@@ -413,9 +414,38 @@ def klausur_liste(request):
     klausuren = (
         Klausur.objects.select_related("fach", "ersteller")
         .sichtbar_fuer(request, admin_pruefung=True)
-        .order_by("-jahr", "fach")
+        .order_by("-jahr", "fach", "kursart", "hilfsmittel")
     )
     return render(request, "adminbereich/klausur_liste.html", {"klausuren": klausuren})
+
+
+@admin_erforderlich
+def klausur_loeschen(request, pk):
+    """Endgültiges Löschen eines Entwurfs/einer eingereichten/abgelehnten Klausur aus
+    der Themen-Pflege-Liste heraus. `sichtbar_fuer(admin_pruefung=True)` beschränkt dies
+    auf die eigenen Fächer des Admins; freigegebene Klausuren sind hier nie wählbar
+    (siehe `loeschung.klausur_endgueltig_loeschen`)."""
+    klausur = get_object_or_404(
+        Klausur.objects.select_related("fach").sichtbar_fuer(request, admin_pruefung=True), pk=pk
+    )
+
+    if klausur.status == Klausur.Status.FREIGEGEBEN:
+        messages.error(request, "Freigegebene Klausuren können hier nicht gelöscht werden.")
+        return redirect("adminbereich:klausur_liste")
+
+    if request.method == "POST":
+        form = KlausurLoeschenForm(request.POST, klausur=klausur)
+        if form.is_valid():
+            titel = klausur.titel
+            loeschung.klausur_endgueltig_loeschen(admin=request.user, klausur=klausur)
+            messages.success(request, f"„{titel}“ wurde endgültig gelöscht.")
+            return redirect("adminbereich:klausur_liste")
+    else:
+        form = KlausurLoeschenForm(klausur=klausur)
+
+    return render(
+        request, "adminbereich/klausur_loeschen.html", {"klausur": klausur, "form": form}
+    )
 
 
 def _teilaufgaben_formulare(klausur, aufgaben):

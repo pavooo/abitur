@@ -400,6 +400,84 @@ class TestZugangscodeLoeschen:
 
 
 @pytest.mark.django_db
+class TestKlausurLoeschen:
+    def test_anonym_wird_zum_login_umgeleitet(self, client, fach):
+        entwurf = _klausur(fach, None, Klausur.Status.ENTWURF, 2025)
+        response = client.get(reverse("adminbereich:klausur_loeschen", args=[entwurf.pk]))
+        assert response.status_code == 302
+        assert reverse("accounts:login_waehlen") in response.url
+
+    def test_lehrkraft_ohne_admin_recht_wird_abgelehnt(self, client, normale_lehrkraft, fach):
+        entwurf = _klausur(fach, normale_lehrkraft, Klausur.Status.ENTWURF, 2025)
+        client.force_login(normale_lehrkraft)
+        response = client.get(reverse("adminbereich:klausur_loeschen", args=[entwurf.pk]))
+        assert response.status_code == 403
+
+    def test_fremdes_fach_liefert_404(self, admin_client, normale_lehrkraft, db):
+        anderes_fach, _ = Fach.objects.get_or_create(kuerzel="D", defaults={"name": "Deutsch"})
+        fremde_klausur = _klausur(anderes_fach, normale_lehrkraft, Klausur.Status.ENTWURF, 2025)
+        response = admin_client.get(
+            reverse("adminbereich:klausur_loeschen", args=[fremde_klausur.pk])
+        )
+        assert response.status_code == 404
+
+    def test_freigegebene_klausur_kann_nicht_geloescht_werden(
+        self, admin_client, normale_lehrkraft, fach
+    ):
+        klausur = _klausur(fach, normale_lehrkraft, Klausur.Status.FREIGEGEBEN, 2024)
+        response = admin_client.get(
+            reverse("adminbereich:klausur_loeschen", args=[klausur.pk]), follow=True
+        )
+        assert "können hier nicht gelöscht werden" in response.content.decode()
+        assert Klausur.objects.filter(pk=klausur.pk).exists()
+
+    def test_falscher_titel_wird_abgelehnt(self, admin_client, normale_lehrkraft, fach):
+        entwurf = _klausur(fach, normale_lehrkraft, Klausur.Status.ENTWURF, 2025)
+        response = admin_client.post(
+            reverse("adminbereich:klausur_loeschen", args=[entwurf.pk]),
+            {"titel_bestaetigung": "Falscher Titel"},
+        )
+        assert response.status_code == 200
+        assert "stimmt nicht überein" in response.content.decode()
+        assert Klausur.objects.filter(pk=entwurf.pk).exists()
+
+    @pytest.mark.parametrize(
+        "status",
+        [Klausur.Status.ENTWURF, Klausur.Status.EINGEREICHT, Klausur.Status.ABGELEHNT],
+    )
+    def test_entwurf_eingereicht_oder_abgelehnt_wird_inkl_dateien_geloescht(
+        self, admin_client, normale_lehrkraft, fach, status
+    ):
+        klausur = _klausur(fach, normale_lehrkraft, status, 2025)
+        pdf_pfad = klausur.pdf.path
+        titel = klausur.titel
+
+        response = admin_client.post(
+            reverse("adminbereich:klausur_loeschen", args=[klausur.pk]),
+            {"titel_bestaetigung": titel},
+        )
+
+        assert response.status_code == 302
+        assert not Klausur.objects.filter(pk=klausur.pk).exists()
+        import os
+
+        assert not os.path.exists(pdf_pfad)
+
+    def test_loeschung_wird_protokolliert(self, admin_client, normale_lehrkraft, fach):
+        klausur = _klausur(fach, normale_lehrkraft, Klausur.Status.ENTWURF, 2025)
+        titel = klausur.titel
+
+        admin_client.post(
+            reverse("adminbereich:klausur_loeschen", args=[klausur.pk]),
+            {"titel_bestaetigung": titel},
+        )
+
+        protokoll = Loeschprotokoll.objects.get(art=Loeschprotokoll.Art.KLAUSUR)
+        assert titel in protokoll.beschreibung
+        assert protokoll.admin == admin_client.lehrkraft
+
+
+@pytest.mark.django_db
 class TestLoeschprotokollListe:
     def test_nur_admins_haben_zugriff(self, client, normale_lehrkraft):
         client.force_login(normale_lehrkraft)

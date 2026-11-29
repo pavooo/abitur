@@ -68,6 +68,30 @@ def lehrkraft_endgueltig_loeschen(
     )
 
 
+class KlausurLoeschenFehler(Exception):
+    """Die Klausur ist freigegeben und darf über diesen Weg nicht gelöscht werden."""
+
+
+def klausur_endgueltig_loeschen(*, admin, klausur) -> None:
+    """Löscht einen Entwurf/eine eingereichte/abgelehnte Klausur unwiderruflich inkl.
+    Dateien. Freigegebene Klausuren bleiben bewusst geschützt – dafür gibt es diesen
+    Weg nicht, analog zum Schutz freigegebener Klausuren beim Löschen eines
+    Lehrkraft-Kontos (CLAUDE.md, Abschnitt Lehrkräfte und Zugangscodes löschen)."""
+    if klausur.status not in UNFERTIGE_STATUS:
+        raise KlausurLoeschenFehler(
+            "Nur Entwürfe, eingereichte und abgelehnte Klausuren können hier gelöscht werden."
+        )
+
+    beschreibung = (
+        f"Klausur „{klausur.titel}“ ({klausur.fach.kuerzel} {klausur.jahr} "
+        f"{klausur.kursart}, {klausur.get_status_display()})"
+    )
+    _klausur_mit_dateien_loeschen(klausur)
+    Loeschprotokoll.objects.create(
+        admin=admin, art=Loeschprotokoll.Art.KLAUSUR, beschreibung=beschreibung
+    )
+
+
 def zugangscode_endgueltig_loeschen(*, admin, zugangscode) -> None:
     beschreibung = f"Zugangscode „{zugangscode.bezeichnung}“ ({zugangscode.fach.kuerzel})"
     zugangscode.delete()
