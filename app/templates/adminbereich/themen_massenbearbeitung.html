@@ -13,7 +13,7 @@
   <form method="post" class="max-w-lg space-y-4">
     {% csrf_token %}
     {% include "includes/form_fields.html" %}
-    <button type="submit" class="rounded-md bg-slate-800 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700">
+    <button type="submit" class="rounded-md bg-brand-dark px-4 py-2 text-sm font-medium text-white hover:bg-brand-dark/90">
       Vorschau anzeigen
     </button>
   </form>
@@ -39,13 +39,13 @@
       <button type="submit" class="rounded-md bg-red-700 px-4 py-2 text-sm font-medium text-white hover:bg-red-800">
         Jetzt ausführen
       </button>
-      <a href="{% url 'adminbereich:themen_massenbearbeitung' fach.pk %}" class="ml-2 text-sm text-slate-600 underline">
+      <a href="{% url 'adminbereich:themen_massenbearbeitung' fach.pk %}" class="ml-2 text-sm text-brand-blue underline">
         Abbrechen
       </a>
     </form>
   {% else %}
     <p class="text-slate-500">Keine Teilaufgabe trägt aktuell dieses Thema.</p>
-    <a href="{% url 'adminbereich:themen_massenbearbeitung' fach.pk %}" class="text-sm text-slate-600 underline">
+    <a href="{% url 'adminbereich:themen_massenbearbeitung' fach.pk %}" class="text-sm text-brand-blue underline">
       Zurück
     </a>
   {% endif %}

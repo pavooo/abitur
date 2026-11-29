@@ -31,7 +31,7 @@
         </td>
         <td class="px-4 py-2">{{ klausur.ersteller.anzeigename|default:"–" }}</td>
         <td class="px-4 py-2 text-right">
-          <a href="{% url 'adminbereich:freigabe_detail' klausur.pk %}" class="text-slate-700 underline">Prüfen</a>
+          <a href="{% url 'adminbereich:freigabe_detail' klausur.pk %}" class="text-brand-blue underline">Prüfen</a>
         </td>
       </tr>
     {% empty %}

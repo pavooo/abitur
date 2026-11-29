@@ -15,7 +15,7 @@
   </p>
   <div class="mt-4 flex gap-3 text-sm">
     <a href="{% url 'archiv:klausur_datei' klausur.pk 'pdf' %}" target="_blank"
-       class="rounded bg-slate-800 px-3 py-2 text-white hover:bg-slate-700">Klausur-PDF öffnen</a>
+       class="rounded bg-brand-dark px-3 py-2 text-white hover:bg-brand-dark/90">Klausur-PDF öffnen</a>
     {% if ist_lehrkraft and klausur.erwartungshorizont_pdf %}
       <a href="{% url 'archiv:klausur_datei' klausur.pk 'erwartungshorizont' %}" target="_blank"
          class="rounded bg-slate-200 px-3 py-2 hover:bg-slate-300">Erwartungshorizont öffnen</a>

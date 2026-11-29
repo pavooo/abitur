@@ -37,7 +37,7 @@
     <form method="post">
       {% csrf_token %}
       <input type="hidden" name="aktion" value="admin_umschalten">
-      <button type="submit" class="rounded-md border border-slate-300 bg-white px-4 py-2 text-sm font-medium hover:bg-slate-50">
+      <button type="submit" class="rounded-md border border-brand-dark bg-white px-4 py-2 text-sm font-medium text-brand-dark hover:bg-brand-bg">
         {% if lehrkraft.ist_admin %}Admin-Recht entziehen{% else %}Admin-Recht geben{% endif %}
       </button>
     </form>
@@ -48,7 +48,7 @@
     {% csrf_token %}
     <input type="hidden" name="aktion" value="faecher_speichern">
     {% include "includes/form_fields.html" with form=faecher_form %}
-    <button type="submit" class="rounded-md bg-slate-800 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700">
+    <button type="submit" class="rounded-md bg-brand-dark px-4 py-2 text-sm font-medium text-white hover:bg-brand-dark/90">
       Speichern
     </button>
   </form>

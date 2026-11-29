@@ -35,7 +35,7 @@
   {{ bereiche_script }}
 
   <div class="mt-8">
-    <a href="{% url 'editor:schritt4' klausur.pk %}" class="rounded-md bg-slate-800 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700">
+    <a href="{% url 'editor:schritt4' klausur.pk %}" class="rounded-md bg-brand-dark px-4 py-2 text-sm font-medium text-white hover:bg-brand-dark/90">
       Weiter
     </a>
   </div>
@@ -46,9 +46,9 @@
 {% else %}
   <p class="text-slate-500">
     Noch keine Aufgaben angelegt.
-    <a href="{% url 'editor:schritt2' klausur.pk %}" class="underline">Zurück zu Schritt 2</a>
+    <a href="{% url 'editor:schritt2' klausur.pk %}" class="text-brand-blue underline">Zurück zu Schritt 2</a>
     oder direkt per
-    <a href="{% url 'editor:option_c' klausur.pk %}" class="underline">eigenem KI-Werkzeug</a> befüllen.
+    <a href="{% url 'editor:option_c' klausur.pk %}" class="text-brand-blue underline">eigenem KI-Werkzeug</a> befüllen.
   </p>
 {% endif %}
 {% endblock %}

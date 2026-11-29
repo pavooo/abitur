@@ -42,7 +42,7 @@
                 <button type="button"
                         data-setzt-feld="anforderungsbereich"
                         data-setzt-wert="{{ daten.vorschlag.anforderungsbereich.anforderungsbereich }}"
-                        class="mb-2 rounded-full bg-indigo-100 px-3 py-1 text-xs text-indigo-800 hover:bg-indigo-200">
+                        class="mb-2 rounded-full bg-brand-pink/10 px-3 py-1 text-xs text-brand-pink hover:bg-brand-pink/20">
                   Vorschlag: „{{ daten.vorschlag.anforderungsbereich.operator }}“ → AFB {{ daten.vorschlag.anforderungsbereich.anforderungsbereich }}
                 </button>
               {% endif %}
@@ -61,7 +61,7 @@
                     <button type="button"
                             data-toggelt-feld="themen"
                             data-toggelt-wert="{{ thema_vorschlag.thema_id }}"
-                            class="rounded-full bg-emerald-100 px-3 py-1 text-xs text-emerald-800 hover:bg-emerald-200">
+                            class="rounded-full bg-brand-pink/10 px-3 py-1 text-xs text-brand-pink hover:bg-brand-pink/20">
                       {{ thema_vorschlag.name }}
                     </button>
                   {% endfor %}
@@ -78,7 +78,7 @@
               </details>
             </div>
 
-            <button type="submit" class="rounded-md bg-slate-800 px-3 py-2 text-sm font-medium text-white hover:bg-slate-700">
+            <button type="submit" class="rounded-md bg-brand-dark px-3 py-2 text-sm font-medium text-white hover:bg-brand-dark/90">
               Speichern
             </button>
           </form>

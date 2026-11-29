@@ -19,11 +19,11 @@
 </p>
 
 <p class="mb-6">
-  <a href="{% url 'archiv:klausur_datei' klausur.pk 'pdf' %}" class="text-slate-700 underline" target="_blank" rel="noopener">
+  <a href="{% url 'archiv:klausur_datei' klausur.pk 'pdf' %}" class="text-brand-blue underline" target="_blank" rel="noopener">
     Klausur-PDF öffnen
   </a>
   {% if klausur.erwartungshorizont_pdf %}
-    · <a href="{% url 'archiv:klausur_datei' klausur.pk 'erwartungshorizont' %}" class="text-slate-700 underline" target="_blank" rel="noopener">
+    · <a href="{% url 'archiv:klausur_datei' klausur.pk 'erwartungshorizont' %}" class="text-brand-blue underline" target="_blank" rel="noopener">
       Erwartungshorizont öffnen
     </a>
   {% endif %}

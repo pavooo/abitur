@@ -9,7 +9,7 @@
   {% for fach in faecher %}
     <li class="flex items-center justify-between rounded-md border border-slate-200 bg-white px-4 py-2">
       <span>{{ fach.name }} ({{ fach.kuerzel }})</span>
-      <a href="{% url 'adminbereich:themen_massenbearbeitung' fach.pk %}" class="text-slate-700 underline">
+      <a href="{% url 'adminbereich:themen_massenbearbeitung' fach.pk %}" class="text-brand-blue underline">
         Themen-Massenbearbeitung
       </a>
     </li>
@@ -22,7 +22,7 @@
 <form method="post" class="max-w-sm space-y-4">
   {% csrf_token %}
   {% include "includes/form_fields.html" %}
-  <button type="submit" class="rounded-md bg-slate-800 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700">
+  <button type="submit" class="rounded-md bg-brand-dark px-4 py-2 text-sm font-medium text-white hover:bg-brand-dark/90">
     Anlegen
   </button>
 </form>

@@ -31,6 +31,22 @@ Codeänderung** unterstützen (neues Fach = Anlegen im Adminbereich + Import).
 - Kleine, nachvollziehbare Schritte; nach jeder Phase müssen alle Tests grün sein.
 - **Klausur-PDFs und Import-Pakete werden niemals committet** (urheberrechtlich geschützt).
   `.gitignore` entsprechend pflegen; Testdaten nur als selbst erstellte Dummy-PDFs.
+- **Farbpalette** (als Tailwind-Theme-Farben in `app/tailwind/input.css` hinterlegt, Klassen
+  `bg-brand-dark`/`bg-brand-blue`/`bg-brand-pink`/`bg-brand-bg` usw.): für neue UI-Elemente
+  und Anpassungen durchgängig verwenden.
+  - Dunkelblau `#010D6E` (`brand-dark`): primäre Aktionen, Kopfzeile/Navigation, aktive
+    Zustände.
+  - Hellblau `#00B2FE` (`brand-blue`): Links, Fokus-Ringe auf Formularfeldern, dezente
+    Hover-Flächen.
+  - Pink `#D4004B` (`brand-pink`): Akzent für klickbare Vorschlags-Chips (regelbasierte
+    Vorschläge).
+  - Hintergrund hell `#F6F3EE` (`brand-bg`) oder Weiß: Seiten- bzw. Kartenhintergrund.
+  - Rot bleibt reserviert für destruktive Aktionen, Fehler und die Nachschreibtermin-Warnung
+    – wird von der Markenpalette nicht verdrängt. Grün/Amber/sonstige Statusfarben (Erfolg,
+    Hinweis) bleiben ebenfalls unverändert semantisch, nicht markenfarbig.
+  - CSS-Build: `scripts/tailwindcss.sh -i app/tailwind/input.css -o app/static/css/tailwind.css`
+    nach Template-Änderungen neu ausführen (lädt bei Bedarf das Standalone-Binary, kein
+    Node/npm nötig).
 
 ## Projektstruktur (Ziel)
 ```

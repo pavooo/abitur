@@ -5,7 +5,7 @@
 {% block content %}
 <div class="mb-6 flex items-center justify-between">
   <h1 class="text-xl font-semibold">Meine Klausuren</h1>
-  <a href="{% url 'editor:schritt1_neu' %}" class="rounded-md bg-slate-800 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700">
+  <a href="{% url 'editor:schritt1_neu' %}" class="rounded-md bg-brand-dark px-4 py-2 text-sm font-medium text-white hover:bg-brand-dark/90">
     Neue Klausur
   </a>
 </div>
@@ -32,7 +32,7 @@
               {{ klausur.get_status_display }}
             </span>
             {% if eintrag.bearbeiten_url_name %}
-              <a href="{% url eintrag.bearbeiten_url_name klausur.pk %}" class="text-sm text-slate-700 underline">
+              <a href="{% url eintrag.bearbeiten_url_name klausur.pk %}" class="text-sm text-brand-blue underline">
                 Weiter bearbeiten
               </a>
             {% endif %}

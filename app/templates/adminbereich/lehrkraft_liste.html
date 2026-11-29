@@ -24,7 +24,7 @@
           {% for fach in lehrkraft.faecher.all %}{{ fach.kuerzel }}{% if not forloop.last %}, {% endif %}{% endfor %}
         </td>
         <td class="px-4 py-2">
-          <a class="underline" href="{% url 'adminbereich:lehrkraft_detail' lehrkraft.pk %}">Verwalten</a>
+          <a class="text-brand-blue underline" href="{% url 'adminbereich:lehrkraft_detail' lehrkraft.pk %}">Verwalten</a>
         </td>
       </tr>
     {% empty %}

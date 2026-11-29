@@ -5,7 +5,7 @@
 {% block content %}
 <h1 class="mb-2 text-xl font-semibold">{{ klausur.titel }}</h1>
 <p class="mb-6 text-sm">
-  <a href="{% url 'editor:schritt3' klausur.pk %}" class="underline">Zurück zu Schritt 3</a>
+  <a href="{% url 'editor:schritt3' klausur.pk %}" class="text-brand-blue underline">Zurück zu Schritt 3</a>
 </p>
 
 <div class="mb-6 rounded-md border border-amber-300 bg-amber-50 p-4 text-sm text-amber-800">
@@ -16,7 +16,7 @@
 <h2 class="mb-2 text-sm font-semibold text-slate-700">1. Prompt für dein KI-Werkzeug erzeugen</h2>
 <textarea readonly rows="10" class="mb-2 w-full rounded-md border border-slate-300 px-3 py-2 font-mono text-xs">{{ prompt }}</textarea>
 <div class="mb-8 flex flex-wrap gap-3">
-  <button type="button" data-copy="{{ prompt }}" class="rounded-md bg-slate-800 px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-700">
+  <button type="button" data-copy="{{ prompt }}" class="rounded-md bg-brand-dark px-3 py-1.5 text-sm font-medium text-white hover:bg-brand-dark/90">
     Prompt kopieren
   </button>
   <a href="data:text/plain;charset=utf-8,{{ prompt|urlencode }}" download="prompt-{{ klausur.pk }}.txt"
@@ -33,7 +33,7 @@
     <summary class="cursor-pointer underline">Beispiel anzeigen</summary>
     <pre class="mt-2 max-w-xl overflow-x-auto rounded-md bg-slate-100 p-3 text-xs">{{ beispiel_json }}</pre>
   </details>
-  <a href="{% url 'editor:option_c_format' %}" class="underline" target="_blank">Vollständige Formatbeschreibung</a>
+  <a href="{% url 'editor:option_c_format' %}" class="text-brand-blue underline" target="_blank">Vollständige Formatbeschreibung</a>
 </p>
 
 {% if ergebnis and ergebnis.fehler %}
@@ -68,7 +68,7 @@
       Ich habe die Abweichungen geprüft und möchte trotzdem übernehmen.
     </label>
   {% endif %}
-  <button type="submit" class="rounded-md bg-slate-800 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700">
+  <button type="submit" class="rounded-md bg-brand-dark px-4 py-2 text-sm font-medium text-white hover:bg-brand-dark/90">
     Validieren &amp; übernehmen
   </button>
 </form>

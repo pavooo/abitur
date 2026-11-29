@@ -38,12 +38,12 @@
     <nav class="mt-4 flex items-center gap-3 text-sm">
       {% if seite_obj.has_previous %}
         <a hx-get="?{{ g.urlencode }}&seite={{ seite_obj.previous_page_number }}" hx-target="#treffer" hx-push-url="true"
-           href="?{{ g.urlencode }}&seite={{ seite_obj.previous_page_number }}" class="underline">Zurück</a>
+           href="?{{ g.urlencode }}&seite={{ seite_obj.previous_page_number }}" class="text-brand-blue underline">Zurück</a>
       {% endif %}
       <span>Seite {{ seite_obj.number }} von {{ seite_obj.paginator.num_pages }}</span>
       {% if seite_obj.has_next %}
         <a hx-get="?{{ g.urlencode }}&seite={{ seite_obj.next_page_number }}" hx-target="#treffer" hx-push-url="true"
-           href="?{{ g.urlencode }}&seite={{ seite_obj.next_page_number }}" class="underline">Weiter</a>
+           href="?{{ g.urlencode }}&seite={{ seite_obj.next_page_number }}" class="text-brand-blue underline">Weiter</a>
       {% endif %}
     </nav>
   {% endif %}
