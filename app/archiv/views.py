@@ -191,6 +191,10 @@ def themenbrowser(request):
         "breadcrumb": breadcrumb,
         "trefferzahl": trefferzahl,
         "seite_obj": seite_obj,
+        # `_treffer_liste.html` wird hier wiederverwendet (siehe Suche) und zeigt ohne
+        # `hat_gesucht` sonst immer den "Noch keine Suche gestartet"-Hinweis – im
+        # Themenbrowser gilt die Auswahl eines Themas selbst schon als "gesucht".
+        "hat_gesucht": bool(ausgewaehlte_kennung),
         "g": request.GET,
     }
     template = "archiv/_themenbrowser_treffer.html" if request.htmx else "archiv/themenbrowser.html"

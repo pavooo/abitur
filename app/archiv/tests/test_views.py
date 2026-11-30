@@ -350,6 +350,24 @@ class TestThemenbrowserKopfbereich:
         assert response.context["trefferzahl"] == 2
         assert "2 Treffer" in response.content.decode()
 
+    def test_treffer_werden_tatsaechlich_angezeigt(
+        self, lehrkraft_client_factory, fach_mathe, klausur_haupttermin, thema_wendepunkt
+    ):
+        # Regression: `_treffer_liste.html` wird auch im Themenbrowser eingebunden
+        # (siehe Suche) und blendet Treffer ohne `hat_gesucht` aus – im
+        # Themenbrowser gilt eine Themenauswahl selbst schon als "gesucht".
+        teilaufgabe = erstelle_teilaufgabe(erstelle_aufgabe(klausur_haupttermin))
+        teilaufgabe.themen.add(thema_wendepunkt)
+
+        lehrkraft_client = lehrkraft_client_factory(faecher=[fach_mathe])
+        response = lehrkraft_client.get(
+            reverse("archiv:themenbrowser"), {"thema": thema_wendepunkt.kennung}
+        )
+
+        inhalt = response.content.decode()
+        assert "Noch keine Suche gestartet" not in inhalt
+        assert klausur_haupttermin.titel in inhalt
+
     def test_sus_zaehlt_keine_nachschreibklausur_mit(
         self, sus_client, klausur_haupttermin, klausur_nachschreibtermin, thema_wendepunkt
     ):
