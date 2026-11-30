@@ -292,6 +292,35 @@ class TestSusSessionMiddleware:
 
 
 @pytest.mark.django_db
+class TestKeinCacheFuerAngemeldeteMiddleware:
+    """Verhindert veraltete, sichtbar angemeldete Seiten im Browser-Cache (z. B.
+    Back/Forward-Cache) nach Ablauf/Beendigung der Session."""
+
+    def test_lehrkraft_seite_setzt_no_store(self, client):
+        lehrkraft = Lehrkraft.objects.create_user(
+            email="aktiv@schule.de", password="s3hrGeheim!", status=Lehrkraft.Status.AKTIV
+        )
+        client.force_login(lehrkraft)
+
+        response = client.get(reverse("accounts:lehrkraft_startseite"))
+
+        assert "no-store" in response["Cache-Control"]
+
+    def test_sus_seite_setzt_no_store(self, client, gueltiger_code):
+        zugangscode, klartext_code = gueltiger_code
+        client.post(reverse("accounts:code_login"), {"code": klartext_code})
+
+        response = client.get(reverse("accounts:sus_startseite"))
+
+        assert "no-store" in response["Cache-Control"]
+
+    def test_anonyme_seite_setzt_keinen_no_store_header(self, client):
+        response = client.get(reverse("accounts:login_waehlen"))
+
+        assert "Cache-Control" not in response or "no-store" not in response["Cache-Control"]
+
+
+@pytest.mark.django_db
 class TestLogout:
     def test_logout_per_post_meldet_ab(self, client):
         lehrkraft = Lehrkraft.objects.create_user(

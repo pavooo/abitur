@@ -26,7 +26,14 @@ class ZugangscodeErstellenForm(TailwindFormMixin, forms.Form):
 
 
 class ImportUploadForm(TailwindFormMixin, forms.Form):
-    paket = forms.FileField(label="Import-Paket (ZIP)")
+    paket = forms.FileField(
+        label="Import-Paket (ZIP)",
+        help_text=(
+            "Erwartet wird eine ZIP-Datei mit manifest.json, optional taxonomie.json "
+            "sowie klausuren/<id>.json und dateien/<id>.pdf (optional <id>-ewh.pdf). "
+            "Details und ein Beispiel stehen unten."
+        ),
+    )
 
 
 class KlausurLoeschenForm(TailwindFormMixin, forms.Form):

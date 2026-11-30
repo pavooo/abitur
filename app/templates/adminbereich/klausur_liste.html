@@ -5,55 +5,57 @@
 {% block admin_content %}
 <h1 class="mb-2 text-xl font-semibold">Klausuren</h1>
 <p class="mb-6 text-sm text-slate-600">
-  Einstieg in die Themen-Pflege (CLAUDE.md, Abschnitt Themen-Pflege durch Admins) – anders
-  als „Zur Freigabe“ unabhängig vom Status.
+  Alle Klausuren – unabhängig von ihrem Freigabe-Status. Hier können Themen,
+  Operatoren und Anforderungsbereich einzelner Teilaufgaben nachträglich korrigiert
+  werden. Für Klausuren, die noch auf eine Freigabe warten, siehe stattdessen
+  „Zur Freigabe“.
 </p>
-<table class="w-full border-collapse overflow-hidden rounded-lg border border-slate-200 bg-white text-sm">
-  <thead class="bg-slate-100 text-left">
-    <tr>
-      <th class="px-4 py-2">Titel</th>
-      <th class="px-4 py-2">Fach</th>
-      <th class="px-4 py-2">Jahr</th>
-      <th class="px-4 py-2">Kursart</th>
-      <th class="px-4 py-2">Hilfsmittel</th>
-      <th class="px-4 py-2">Termin</th>
-      <th class="px-4 py-2">Status</th>
-      <th class="px-4 py-2">Ersteller</th>
-      <th class="px-4 py-2"></th>
-    </tr>
-  </thead>
-  <tbody>
-    {% for klausur in klausuren %}
-      <tr class="border-t border-slate-100
-        {% if klausur.termin == 'nachschreibtermin' %}bg-red-50{% endif %}">
-        <td class="px-4 py-2">{{ klausur.titel }}</td>
-        <td class="px-4 py-2">{{ klausur.fach.name }}</td>
-        <td class="px-4 py-2">{{ klausur.jahr }}</td>
-        <td class="px-4 py-2">{{ klausur.get_kursart_display }}</td>
-        <td class="px-4 py-2">{{ klausur.get_hilfsmittel_display }}</td>
-        <td class="px-4 py-2">
-          {% if klausur.termin == "nachschreibtermin" %}
-            <span class="font-semibold text-red-700">{{ klausur.get_termin_display }}</span>
-          {% else %}
-            {{ klausur.get_termin_display }}
-          {% endif %}
-        </td>
-        <td class="px-4 py-2">{{ klausur.get_status_display }}</td>
-        <td class="px-4 py-2">{{ klausur.ersteller.anzeigename|default:"–" }}</td>
-        <td class="px-4 py-2 text-right whitespace-nowrap">
-          <a href="{% url 'adminbereich:themen_pflege' klausur.pk %}" class="text-brand-blue underline">
-            Themen pflegen
-          </a>
-          {% if klausur.status != "freigegeben" %}
-            <a href="{% url 'adminbereich:klausur_loeschen' klausur.pk %}" class="ml-3 text-red-700 underline">
-              Löschen
-            </a>
-          {% endif %}
-        </td>
+<div class="overflow-x-auto rounded-lg border border-slate-200">
+  <table class="w-full min-w-[640px] border-collapse bg-white text-sm">
+    <thead class="bg-slate-100 text-left">
+      <tr>
+        <th class="px-4 py-2">Fach</th>
+        <th class="px-4 py-2">Jahr</th>
+        <th class="px-4 py-2">Kursart</th>
+        <th class="px-4 py-2">Hilfsmittel</th>
+        <th class="px-4 py-2">Termin</th>
+        <th class="px-4 py-2">Status</th>
+        <th class="px-4 py-2">Ersteller</th>
+        <th class="px-4 py-2"></th>
       </tr>
-    {% empty %}
-      <tr><td class="px-4 py-2 text-slate-500" colspan="9">Keine Klausuren vorhanden.</td></tr>
-    {% endfor %}
-  </tbody>
-</table>
+    </thead>
+    <tbody>
+      {% for klausur in klausuren %}
+        <tr class="border-t border-slate-100
+          {% if klausur.termin == 'nachschreibtermin' %}bg-red-50{% endif %}">
+          <td class="px-4 py-2">{{ klausur.fach.name }}</td>
+          <td class="px-4 py-2">{{ klausur.jahr }}</td>
+          <td class="px-4 py-2">{{ klausur.get_kursart_display }}</td>
+          <td class="px-4 py-2">{% if klausur.hilfsmittel == "CAS" %}CAS{% else %}GTR/WTR{% endif %}</td>
+          <td class="px-4 py-2">
+            {% if klausur.termin == "nachschreibtermin" %}
+              <span class="font-semibold text-red-700">{{ klausur.get_termin_display }}</span>
+            {% else %}
+              {{ klausur.get_termin_display }}
+            {% endif %}
+          </td>
+          <td class="px-4 py-2">{{ klausur.get_status_display }}</td>
+          <td class="px-4 py-2">{{ klausur.ersteller.anzeigename|default:"–" }}</td>
+          <td class="px-4 py-2 text-right whitespace-nowrap">
+            <a href="{% url 'adminbereich:themen_pflege' klausur.pk %}" class="text-brand-blue underline">
+              Themen pflegen
+            </a>
+            {% if klausur.status != "freigegeben" %}
+              <a href="{% url 'adminbereich:klausur_loeschen' klausur.pk %}" class="ml-3 text-red-700 underline">
+                Löschen
+              </a>
+            {% endif %}
+          </td>
+        </tr>
+      {% empty %}
+        <tr><td class="px-4 py-2 text-slate-500" colspan="8">Keine Klausuren vorhanden.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
 {% endblock %}

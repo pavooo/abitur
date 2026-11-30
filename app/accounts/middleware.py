@@ -16,6 +16,27 @@ class LehrkraftSessionMiddleware:
         return self.get_response(request)
 
 
+class KeinCacheFuerAngemeldeteMiddleware:
+    """Verhindert, dass der Browser (insbesondere dessen Back/Forward-Cache) eine
+    Seite mit sichtbar angemeldetem Zustand (Navigationsleiste zeigt E-Mail-Adresse
+    bzw. Fach des Zugangscodes) anzeigt, nachdem die Session serverseitig bereits
+    ungültig geworden ist (Ablauf, Sperrung, gelöschter Zugangscode). Ohne diesen
+    Header kann ein lange inaktiver, wieder geöffneter Tab kurzzeitig den alten
+    angemeldeten Zustand zeigen, obwohl der nächste Klick sofort zum Login führt –
+    muss daher hinter `SusSessionMiddleware` stehen, da sie `request.sus_zugangscode`
+    setzt."""
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        response = self.get_response(request)
+        if request.user.is_authenticated or getattr(request, "sus_zugangscode", None):
+            response["Cache-Control"] = "no-store, no-cache, must-revalidate, private"
+            response["Pragma"] = "no-cache"
+        return response
+
+
 class SusSessionMiddleware:
     """Bindet die SuS-Session an einen gültigen Zugangscode.
 

@@ -50,6 +50,7 @@ MIDDLEWARE = [
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     "django_htmx.middleware.HtmxMiddleware",
     "accounts.middleware.SusSessionMiddleware",
+    "accounts.middleware.KeinCacheFuerAngemeldeteMiddleware",
     "axes.middleware.AxesMiddleware",
 ]
 if not DEBUG:
