@@ -1,3 +1,4 @@
+{% load archiv_extras %}
 {% if seite_obj %}
   {% for eintrag in seite_obj %}
     <article class="mb-6 rounded-lg border p-4 {% if eintrag.klausur.termin == 'nachschreibtermin' %}border-red-400 bg-red-50{% else %}border-slate-200 bg-white{% endif %}">
@@ -20,7 +21,7 @@
               <a href="{% url 'archiv:klausur_datei' eintrag.klausur.pk 'pdf' %}#page={{ teilaufgabe.seite }}"
                  target="_blank" class="ml-1 text-xs text-slate-500 hover:underline">(Seite {{ teilaufgabe.seite }})</a>
             {% endif %}
-            — {{ teilaufgabe.text|truncatewords:30 }}
+            — {{ teilaufgabe.text|textauszug:30 }}
             {% if teilaufgabe.themen.all %}
               <span class="block text-xs text-slate-500">
                 {% for thema in teilaufgabe.themen.all %}{{ thema.name }}{% if not forloop.last %}, {% endif %}{% endfor %}
