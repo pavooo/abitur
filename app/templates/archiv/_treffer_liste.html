@@ -10,7 +10,8 @@
         <a href="{% url 'archiv:klausur_detail' eintrag.klausur.pk %}" class="font-semibold hover:underline">
           {{ eintrag.klausur.titel }}
           <span class="font-normal text-slate-500">
-            ({{ eintrag.klausur.fach.kuerzel }} {{ eintrag.klausur.jahr }} {{ eintrag.klausur.kursart }})
+            ({{ eintrag.klausur.fach.kuerzel }} {{ eintrag.klausur.jahr }} {{ eintrag.klausur.kursart }} ·
+            {{ eintrag.klausur.hilfsmittel }})
           </span>
         </a>
         {% if eintrag.klausur.termin == "nachschreibtermin" %}
