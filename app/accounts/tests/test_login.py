@@ -345,3 +345,50 @@ class TestLogout:
         response = client.get(reverse("accounts:logout"))
 
         assert response.status_code == 405
+
+
+@pytest.mark.django_db
+class TestLoginWaehlenWeiterleitung:
+    # LoginWaehlenView zeigte die Login-Auswahl bisher immer, auch mit bestehender
+    # Session – die Navigationsleiste zeigte dann den angemeldeten Zustand, der Inhalt
+    # aber die Anmeldung (siehe Vorfall).
+
+    def test_angemeldete_lehrkraft_wird_zur_startseite_weitergeleitet(self, client):
+        lehrkraft = Lehrkraft.objects.create_user(
+            email="aktiv@schule.de", password="s3hrGeheim!", status=Lehrkraft.Status.AKTIV
+        )
+        client.force_login(lehrkraft)
+
+        response = client.get(reverse("accounts:login_waehlen"))
+
+        assert response.status_code == 302
+        assert response.url == reverse("accounts:lehrkraft_startseite")
+
+    def test_angemeldeter_admin_wird_zum_adminbereich_weitergeleitet(self, client):
+        admin = Lehrkraft.objects.create_user(
+            email="admin@schule.de",
+            password="s3hrGeheim!",
+            status=Lehrkraft.Status.AKTIV,
+            ist_admin=True,
+        )
+        client.force_login(admin)
+
+        response = client.get(reverse("accounts:login_waehlen"))
+
+        assert response.status_code == 302
+        assert response.url == reverse("adminbereich:dashboard")
+
+    def test_angemeldeter_sus_wird_zur_startseite_weitergeleitet(self, client, gueltiger_code):
+        _zugangscode, klartext_code = gueltiger_code
+        client.post(reverse("accounts:code_login"), {"code": klartext_code})
+
+        response = client.get(reverse("accounts:login_waehlen"))
+
+        assert response.status_code == 302
+        assert response.url == reverse("accounts:sus_startseite")
+
+    def test_anonymer_zugriff_zeigt_weiterhin_die_login_auswahl(self, client):
+        response = client.get(reverse("accounts:login_waehlen"))
+
+        assert response.status_code == 200
+        assert "Anmeldung" in response.content.decode()

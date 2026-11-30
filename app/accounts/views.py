@@ -25,7 +25,21 @@ CODE_LOGIN_AXES_USERNAME = "sus-code-login"
 
 
 class LoginWaehlenView(TemplateView):
+    """Zeigt die Login-Auswahl nur, wenn noch niemand angemeldet ist. Wer bereits eine
+    gültige Lehrkraft- oder SuS-Session hat, landet sonst trotz Anmeldung auf einer
+    Seite, die zur Anmeldung auffordert (die Navigationsleiste zeigt dabei korrekt den
+    angemeldeten Zustand, der Inhalt aber nicht – siehe Vorfall)."""
+
     template_name = "accounts/login_waehlen.html"
+
+    def get(self, request, *args, **kwargs):
+        if request.user.is_authenticated:
+            if request.user.ist_admin:
+                return redirect("adminbereich:dashboard")
+            return redirect("accounts:lehrkraft_startseite")
+        if request.sus_zugangscode:
+            return redirect("accounts:sus_startseite")
+        return super().get(request, *args, **kwargs)
 
 
 class LehrkraftLoginView(LoginView):

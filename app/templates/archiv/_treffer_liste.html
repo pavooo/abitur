@@ -1,5 +1,9 @@
 {% load archiv_extras %}
-{% if seite_obj %}
+{% if not hat_gesucht %}
+  <p class="rounded-lg border border-dashed border-slate-300 bg-white p-6 text-center text-sm text-slate-500">
+    Noch keine Suche gestartet – oben Suchbegriff und/oder Filter wählen und auf „Suchen“ klicken.
+  </p>
+{% elif seite_obj %}
   {% for eintrag in seite_obj %}
     <article class="mb-6 rounded-lg border p-4 {% if eintrag.klausur.termin == 'nachschreibtermin' %}border-red-400 bg-red-50{% else %}border-slate-200 bg-white{% endif %}">
       <header class="mb-2 flex items-center justify-between gap-2">

@@ -7,6 +7,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
+from editor import vorschlaege
 
 from .dateien import datei_ausliefern, protokolliere_falls_nachschreibklausur, vorschaubild_pfad
 from .models import Aufgabe, Fach, Klausur, Teilaufgabe, Thema
@@ -33,10 +34,16 @@ def _themenbaum(themen):
     """Baut den Themenbaum in Python aus der flachen Liste (eltern-Zeiger). Das
     Baum-Attribut heißt bewusst `baum_kinder`, nicht `kinder` – Letzteres ist
     bereits der Name des echten `related_name` auf `Thema.eltern` und würde bei
-    Zuweisung einen Fehler auslösen (reverse FK-Manager ist nicht beschreibbar)."""
+    Zuweisung einen Fehler auslösen (reverse FK-Manager ist nicht beschreibbar).
+    Hängt zusätzlich `.suchtext` an (Name + Synonyme, normalisiert) fürs
+    clientseitige Suchfeld der Themen-Mehrfachauswahl (siehe
+    `editor.views._themenbaum`/`adminbereich.views._themenbaum`, hier dupliziert, da
+    `archiv` nicht von privaten Hilfsfunktionen aus `editor`/`adminbereich` abhängen
+    soll)."""
     je_id = {thema.id: thema for thema in themen}
     for thema in themen:
         thema.baum_kinder = []
+        thema.suchtext = vorschlaege.normalisiere(" ".join([thema.name, *thema.synonyme]))
     wurzeln = []
     for thema in themen:
         if thema.eltern_id and thema.eltern_id in je_id:
@@ -51,50 +58,63 @@ def suche(request):
     ist_lehrkraft = _ist_lehrkraft(request)
     nachschreibmodus_aktiv = request.session.get(NACHSCHREIBMODUS_SESSION_KEY, False)
     g = request.GET
+    # Vor der ersten Suche (weder Suchbegriff noch Filter noch "Suchen" angeklickt)
+    # werden keine Aufgaben angezeigt, damit die Seite nicht mit der kompletten,
+    # unsortierten Fundgrube startet. Das versteckte Feld "gesucht" wird vom
+    # Formular bei jedem Submit/Change mitgeschickt (auch ohne JavaScript), ein
+    # direkter Aufruf ohne Query-String aber hat es nicht.
+    hat_gesucht = "gesucht" in g
 
-    queryset = (
-        Teilaufgabe.objects.sichtbar_fuer(request)
-        .select_related("aufgabe__klausur__fach")
-        .prefetch_related("themen")
-    )
-    queryset = volltext_filtern(queryset, g.get("q", ""))
+    themen_kennungen = [kennung for kennung in g.getlist("thema") if kennung]
 
-    if g.get("fach"):
-        queryset = queryset.filter(aufgabe__klausur__fach_id=g["fach"])
-    if g.get("jahr"):
-        queryset = queryset.filter(aufgabe__klausur__jahr=g["jahr"])
-    if g.get("kursart"):
-        queryset = queryset.filter(aufgabe__klausur__kursart=g["kursart"])
-    if g.get("thema"):
-        queryset = queryset.in_thema(g["thema"])
-    if g.get("anforderungsbereich"):
-        queryset = queryset.filter(anforderungsbereich=g["anforderungsbereich"])
-
-    nur_hilfsmittelfrei = g.get("nur_hilfsmittelfrei") == "1"
-    nur_mit_hilfsmitteln = g.get("nur_mit_hilfsmitteln") == "1"
-    if nur_hilfsmittelfrei:
-        queryset = queryset.filter(aufgabe__pruefungsteil=Aufgabe.Pruefungsteil.HILFSMITTELFREI)
-    elif nur_mit_hilfsmitteln:
-        queryset = queryset.filter(aufgabe__pruefungsteil=Aufgabe.Pruefungsteil.MIT_HILFSMITTELN)
-
-    # Hilfsmittel (CAS/TR) ist nur für Aufgaben mit Hilfsmitteln aussagekräftig –
-    # bei "nur hilfsmittelfrei" wird der Filter ignoriert (sonst verschwänden
-    # hilfsmittelfreie Treffer der TR-Variante, nur weil "CAS" gewählt ist,
-    # obwohl Prüfungsteil A zwischen CAS/TR-Varianten identisch ist). Ohne
-    # explizite Wahl ist "CAS" voreingestellt (Standardwert laut Anforderung).
+    seite_obj = None
     hilfsmittel_wert = g["hilfsmittel"] if "hilfsmittel" in g else Klausur.Hilfsmittel.CAS
-    if hilfsmittel_wert and not nur_hilfsmittelfrei:
-        queryset = queryset.filter(aufgabe__klausur__hilfsmittel=hilfsmittel_wert)
 
-    # Termin-Filter nur für Lehrkräfte im aktivierten Nachschreibmodus (CLAUDE.md,
-    # Abschnitt Suche) – sichtbar_fuer() würde SuS ohnehin nie Nachschreibtermine
-    # liefern, dieser Filter engt nur innerhalb des ohnehin Sichtbaren weiter ein.
-    if ist_lehrkraft and nachschreibmodus_aktiv and g.get("termin"):
-        queryset = queryset.filter(aufgabe__klausur__termin=g["termin"])
+    if hat_gesucht:
+        queryset = (
+            Teilaufgabe.objects.sichtbar_fuer(request)
+            .select_related("aufgabe__klausur__fach")
+            .prefetch_related("themen")
+        )
+        queryset = volltext_filtern(queryset, g.get("q", ""))
 
-    gruppen = _nach_klausur_gruppieren(queryset[:TREFFER_OBERGRENZE])
-    paginator = Paginator(gruppen, TREFFER_PRO_SEITE)
-    seite_obj = paginator.get_page(g.get("seite", 1))
+        if g.get("fach"):
+            queryset = queryset.filter(aufgabe__klausur__fach_id=g["fach"])
+        if g.get("jahr"):
+            queryset = queryset.filter(aufgabe__klausur__jahr=g["jahr"])
+        if g.get("kursart"):
+            queryset = queryset.filter(aufgabe__klausur__kursart=g["kursart"])
+        if themen_kennungen:
+            queryset = queryset.in_themen(themen_kennungen)
+        if g.get("anforderungsbereich"):
+            queryset = queryset.filter(anforderungsbereich=g["anforderungsbereich"])
+
+        nur_hilfsmittelfrei = g.get("nur_hilfsmittelfrei") == "1"
+        nur_mit_hilfsmitteln = g.get("nur_mit_hilfsmitteln") == "1"
+        if nur_hilfsmittelfrei:
+            queryset = queryset.filter(aufgabe__pruefungsteil=Aufgabe.Pruefungsteil.HILFSMITTELFREI)
+        elif nur_mit_hilfsmitteln:
+            queryset = queryset.filter(
+                aufgabe__pruefungsteil=Aufgabe.Pruefungsteil.MIT_HILFSMITTELN
+            )
+
+        # Hilfsmittel (CAS/TR) ist nur für Aufgaben mit Hilfsmitteln aussagekräftig –
+        # bei "nur hilfsmittelfrei" wird der Filter ignoriert (sonst verschwänden
+        # hilfsmittelfreie Treffer der TR-Variante, nur weil "CAS" gewählt ist,
+        # obwohl Prüfungsteil A zwischen CAS/TR-Varianten identisch ist). Ohne
+        # explizite Wahl ist "CAS" voreingestellt (Standardwert laut Anforderung).
+        if hilfsmittel_wert and not nur_hilfsmittelfrei:
+            queryset = queryset.filter(aufgabe__klausur__hilfsmittel=hilfsmittel_wert)
+
+        # Termin-Filter nur für Lehrkräfte im aktivierten Nachschreibmodus (CLAUDE.md,
+        # Abschnitt Suche) – sichtbar_fuer() würde SuS ohnehin nie Nachschreibtermine
+        # liefern, dieser Filter engt nur innerhalb des ohnehin Sichtbaren weiter ein.
+        if ist_lehrkraft and nachschreibmodus_aktiv and g.get("termin"):
+            queryset = queryset.filter(aufgabe__klausur__termin=g["termin"])
+
+        gruppen = _nach_klausur_gruppieren(queryset[:TREFFER_OBERGRENZE])
+        paginator = Paginator(gruppen, TREFFER_PRO_SEITE)
+        seite_obj = paginator.get_page(g.get("seite", 1))
 
     jahre = (
         Klausur.objects.sichtbar_fuer(request)
@@ -105,6 +125,7 @@ def suche(request):
 
     kontext_daten = {
         "seite_obj": seite_obj,
+        "hat_gesucht": hat_gesucht,
         "g": g,
         "hilfsmittel_wert": hilfsmittel_wert,
         "ist_lehrkraft": ist_lehrkraft,
@@ -117,6 +138,10 @@ def suche(request):
         "termine": Termin.choices,
     }
     template = "archiv/_treffer_liste.html" if request.htmx else "archiv/suche.html"
+    if template == "archiv/suche.html":
+        themen = list(Thema.objects.filter(fach_id__in=kontext.fach_ids).order_by("kennung"))
+        kontext_daten["themenbaum"] = _themenbaum(themen)
+        kontext_daten["ausgewaehlte_kennungen"] = set(themen_kennungen)
     return render(request, template, kontext_daten)
 
 

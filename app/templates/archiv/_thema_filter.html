@@ -1,0 +1,29 @@
+{% comment %}
+Mehrfachauswahl „UND“-Filter für Themen in der Suche (CLAUDE.md, Abschnitt Suche):
+mehrere Themen gleichzeitig wählbar, z. B. „Exponentialfunktion UND Integral“. Werte
+sind Themen-Kennungen statt IDs, damit Unterthemen automatisch mit erfasst werden
+(siehe `TeilaufgabeQuerySet.in_themen`). Die Chip-Zeile oberhalb des Baums wird per
+JavaScript (`thema_mehrfachfilter.js`) aus den angehakten Checkboxen gebaut – ohne
+JavaScript bleibt sie einfach leer, Auswahl/Suche über den Baum funktioniert trotzdem.
+Erwartet `themenbaum` (Wurzelknoten mit `.baum_kinder`/`.suchtext`) und
+`ausgewaehlte_kennungen` im Kontext.
+{% endcomment %}
+<div>
+  <span class="mb-1 block text-sm font-medium text-slate-700">Themen</span>
+  <div data-themen-chips="themen-filter-baum" hidden class="mb-2 flex flex-wrap items-center gap-1.5"></div>
+  <details {% if ausgewaehlte_kennungen %}open{% endif %} class="rounded-md border border-slate-300">
+    <summary class="cursor-pointer select-none px-3 py-2 text-sm text-brand-blue">
+      Themen durchsuchen/auswählen{% if ausgewaehlte_kennungen %} ({{ ausgewaehlte_kennungen|length }} gewählt){% endif %}
+    </summary>
+    <div class="border-t border-slate-200 p-3">
+      <input type="text" placeholder="Thema oder Synonym suchen…"
+             class="mb-2 w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-brand-blue focus:outline-none focus:ring-1 focus:ring-brand-blue"
+             data-themensuche="themen-filter-baum">
+      <ul id="themen-filter-baum" class="max-h-56 overflow-y-auto">
+        {% for thema in themenbaum %}
+          {% include "archiv/_thema_filter_knoten.html" with thema=thema ausgewaehlte_kennungen=ausgewaehlte_kennungen %}
+        {% endfor %}
+      </ul>
+    </div>
+  </details>
+</div>

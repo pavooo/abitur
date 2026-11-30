@@ -45,7 +45,7 @@ class TestSucheNachschreibPflicht:
 
         # hilfsmittel="" deaktiviert den Standardfilter (sonst Default "CAS"),
         # die Fixtures legen Klausuren mit Hilfsmittel "TR" an.
-        response = sus_client.get(reverse("archiv:suche"), {"hilfsmittel": ""})
+        response = sus_client.get(reverse("archiv:suche"), {"hilfsmittel": "", "gesucht": "1"})
 
         klausuren = _klausuren_aus_seite(response)
         assert klausur_nachschreibtermin not in klausuren
@@ -56,7 +56,8 @@ class TestSucheNachschreibPflicht:
     ):
         erstelle_teilaufgabe(erstelle_aufgabe(klausur_nachschreibtermin))
         response = sus_client.get(
-            reverse("archiv:suche"), {"termin": "nachschreibtermin", "hilfsmittel": ""}
+            reverse("archiv:suche"),
+            {"termin": "nachschreibtermin", "hilfsmittel": "", "gesucht": "1"},
         )
         assert klausur_nachschreibtermin not in _klausuren_aus_seite(response)
 
@@ -66,11 +67,13 @@ class TestSucheNachschreibPflicht:
         erstelle_teilaufgabe(erstelle_aufgabe(klausur_nachschreibtermin))
 
         normalmodus = lehrkraft_client_factory(faecher=[fach_mathe])
-        response = normalmodus.get(reverse("archiv:suche"), {"hilfsmittel": ""})
+        response = normalmodus.get(reverse("archiv:suche"), {"hilfsmittel": "", "gesucht": "1"})
         assert klausur_nachschreibtermin not in _klausuren_aus_seite(response)
 
         nachschreibmodus = lehrkraft_client_factory(faecher=[fach_mathe], nachschreibmodus=True)
-        response = nachschreibmodus.get(reverse("archiv:suche"), {"hilfsmittel": ""})
+        response = nachschreibmodus.get(
+            reverse("archiv:suche"), {"hilfsmittel": "", "gesucht": "1"}
+        )
         assert klausur_nachschreibtermin in _klausuren_aus_seite(response)
 
     def test_nur_hilfsmittelfrei_filter(
@@ -87,7 +90,9 @@ class TestSucheNachschreibPflicht:
         erstelle_teilaufgabe(mit_hilfsmitteln, bezeichnung="2a")
 
         lehrkraft_client = lehrkraft_client_factory(faecher=[fach_mathe])
-        response = lehrkraft_client.get(reverse("archiv:suche"), {"nur_hilfsmittelfrei": "1"})
+        response = lehrkraft_client.get(
+            reverse("archiv:suche"), {"nur_hilfsmittelfrei": "1", "gesucht": "1"}
+        )
 
         gruppen = response.context["seite_obj"].object_list
         teilaufgaben = [t for eintrag in gruppen for t in eintrag["teilaufgaben"]]
@@ -119,7 +124,7 @@ class TestHilfsmittelUndJahrFilter:
         erstelle_teilaufgabe(erstelle_aufgabe(klausur_tr))
 
         lehrkraft_client = lehrkraft_client_factory(faecher=[fach_mathe])
-        response = lehrkraft_client.get(reverse("archiv:suche"))
+        response = lehrkraft_client.get(reverse("archiv:suche"), {"gesucht": "1"})
 
         klausuren = _klausuren_aus_seite(response)
         assert klausur_cas in klausuren
@@ -138,7 +143,9 @@ class TestHilfsmittelUndJahrFilter:
         teilaufgabe = erstelle_teilaufgabe(hilfsmittelfrei)
 
         lehrkraft_client = lehrkraft_client_factory(faecher=[fach_mathe])
-        response = lehrkraft_client.get(reverse("archiv:suche"), {"nur_hilfsmittelfrei": "1"})
+        response = lehrkraft_client.get(
+            reverse("archiv:suche"), {"nur_hilfsmittelfrei": "1", "gesucht": "1"}
+        )
 
         gruppen = response.context["seite_obj"].object_list
         teilaufgaben = [t for eintrag in gruppen for t in eintrag["teilaufgaben"]]
@@ -189,10 +196,75 @@ class TestHilfsmittelUndJahrFilter:
         erstelle_teilaufgabe(erstelle_aufgabe(entwurf))
 
         admin_client = lehrkraft_client_factory(faecher=[fach_mathe], ist_admin=True)
-        response = admin_client.get(reverse("archiv:suche"))
+        response = admin_client.get(reverse("archiv:suche"), {"gesucht": "1"})
 
         assert 2222 not in list(response.context["jahre"])
         assert entwurf not in _klausuren_aus_seite(response)
+
+
+@pytest.mark.django_db
+class TestSucheOhneVorherigeSuche:
+    # Keine Aufgaben vor der ersten Suche (Nutzerwunsch, siehe Vorfall): ein direkter
+    # Aufruf der Suchseite ohne Query-String zeigt keine Treffer, erst nach dem
+    # Absenden des Formulars (das versteckte Feld "gesucht" wird dann mitgeschickt).
+    def test_ohne_suche_werden_keine_treffer_angezeigt(
+        self, lehrkraft_client_factory, fach_mathe, klausur_haupttermin
+    ):
+        erstelle_teilaufgabe(erstelle_aufgabe(klausur_haupttermin))
+
+        lehrkraft_client = lehrkraft_client_factory(faecher=[fach_mathe])
+        response = lehrkraft_client.get(reverse("archiv:suche"))
+
+        assert response.context["seite_obj"] is None
+        assert "Noch keine Suche gestartet" in response.content.decode()
+
+    def test_nach_suche_werden_treffer_angezeigt(
+        self, lehrkraft_client_factory, fach_mathe, klausur_haupttermin
+    ):
+        erstelle_teilaufgabe(erstelle_aufgabe(klausur_haupttermin))
+
+        lehrkraft_client = lehrkraft_client_factory(faecher=[fach_mathe])
+        response = lehrkraft_client.get(
+            reverse("archiv:suche"), {"gesucht": "1", "hilfsmittel": ""}
+        )
+
+        assert response.context["seite_obj"] is not None
+        assert klausur_haupttermin in _klausuren_aus_seite(response)
+
+
+@pytest.mark.django_db
+class TestSucheMehrfacheThemenUndVerknuepfung:
+    # Mehrere Themen gleichzeitig wählbar, UND-verknüpft (z. B. Exponentialfunktion
+    # UND Integral, siehe CLAUDE.md Abschnitt Suche).
+    def test_teilaufgabe_muss_alle_gewaehlten_themen_haben(
+        self, lehrkraft_client_factory, fach_mathe, klausur_haupttermin
+    ):
+        exponential = Thema.objects.create(
+            fach=fach_mathe, kennung="analysis.exp", name="Exponentialfunktionen"
+        )
+        integral = Thema.objects.create(
+            fach=fach_mathe, kennung="analysis.integral", name="Integralrechnung"
+        )
+
+        beide = erstelle_teilaufgabe(
+            erstelle_aufgabe(klausur_haupttermin, nummer=1), bezeichnung="1a"
+        )
+        beide.themen.add(exponential, integral)
+
+        nur_exponential = erstelle_teilaufgabe(
+            erstelle_aufgabe(klausur_haupttermin, nummer=2), bezeichnung="2a"
+        )
+        nur_exponential.themen.add(exponential)
+
+        lehrkraft_client = lehrkraft_client_factory(faecher=[fach_mathe])
+        response = lehrkraft_client.get(
+            reverse("archiv:suche"),
+            {"gesucht": "1", "hilfsmittel": "", "thema": [exponential.kennung, integral.kennung]},
+        )
+
+        gruppen = response.context["seite_obj"].object_list
+        teilaufgaben = [t for eintrag in gruppen for t in eintrag["teilaufgaben"]]
+        assert teilaufgaben == [beide]
 
 
 @pytest.mark.django_db

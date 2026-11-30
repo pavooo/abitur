@@ -212,6 +212,18 @@ class TeilaufgabeQuerySet(models.QuerySet):
             models.Q(themen__kennung=kennung) | models.Q(themen__kennung__startswith=f"{kennung}.")
         ).distinct()
 
+    def in_themen(self, kennungen):
+        """UND-Verknüpfung mehrerer Themen (z. B. Exponentialfunktion UND Integral,
+        siehe CLAUDE.md Abschnitt Suche). Jede Kennung grenzt das Ergebnis der
+        vorherigen weiter ein, statt sie zu kombinieren (OR) – jeder verkettete
+        `.filter()`-Aufruf erzeugt einen eigenen JOIN auf die M2M-Tabelle, sodass eine
+        Teilaufgabe für jede gewählte Kennung ein (ggf. anderes) passendes Thema
+        braucht."""
+        queryset = self
+        for kennung in kennungen:
+            queryset = queryset.in_thema(kennung)
+        return queryset
+
 
 class Teilaufgabe(models.Model):
     class Anforderungsbereich(models.TextChoices):

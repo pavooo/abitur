@@ -1,0 +1,25 @@
+{% comment %}
+Rekursiv: ein Themen-Knoten der Mehrfachauswahl (Checkbox statt Link, Wert = Kennung,
+siehe `_thema_filter.html`). Erwartet `thema` und `ausgewaehlte_kennungen` im Kontext.
+{% endcomment %}
+<li data-suchtext="{{ thema.suchtext }}" class="py-0.5">
+  <label class="flex items-center gap-2 text-sm">
+    <input
+      type="checkbox"
+      name="thema"
+      value="{{ thema.kennung }}"
+      id="thema-filter-{{ thema.pk }}"
+      data-thema-name="{{ thema.name }}"
+      class="rounded border-slate-300 text-brand-dark focus:ring-brand-blue"
+      {% if thema.kennung in ausgewaehlte_kennungen %}checked{% endif %}
+    >
+    {{ thema.name }}{% if thema.kursniveau == "LK" %} <span class="text-xs text-slate-400">(LK)</span>{% endif %}
+  </label>
+  {% if thema.baum_kinder %}
+    <ul class="ml-3 border-l border-slate-200 pl-2">
+      {% for kind in thema.baum_kinder %}
+        {% include "archiv/_thema_filter_knoten.html" with thema=kind ausgewaehlte_kennungen=ausgewaehlte_kennungen %}
+      {% endfor %}
+    </ul>
+  {% endif %}
+</li>

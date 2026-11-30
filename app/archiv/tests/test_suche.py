@@ -115,3 +115,24 @@ class TestInThema:
 
         treffer = Teilaufgabe.objects.in_thema("analysis")
         assert teilaufgabe not in treffer
+
+
+@pytest.mark.django_db
+class TestInThemen:
+    def test_und_verknuepfung_verlangt_alle_themen(self, fach_mathe, klausur_haupttermin):
+        exponential = Thema.objects.create(
+            fach=fach_mathe, kennung="analysis.exp", name="Exponentialfunktionen"
+        )
+        integral = Thema.objects.create(
+            fach=fach_mathe, kennung="analysis.integral", name="Integralrechnung"
+        )
+
+        beide = erstelle_teilaufgabe(erstelle_aufgabe(klausur_haupttermin), bezeichnung="1a")
+        beide.themen.add(exponential, integral)
+        nur_integral = erstelle_teilaufgabe(
+            erstelle_aufgabe(klausur_haupttermin, nummer=2), bezeichnung="2a"
+        )
+        nur_integral.themen.add(integral)
+
+        treffer = set(Teilaufgabe.objects.in_themen([exponential.kennung, integral.kennung]))
+        assert treffer == {beide}
