@@ -44,17 +44,16 @@
   </ul>
 </div>
 
-<form id="import-formular" method="post" enctype="multipart/form-data"
-      hx-post="{% url 'adminbereich:import_hochladen' %}" hx-encoding="multipart/form-data"
-      hx-target="body" hx-select="body" hx-swap="outerHTML"
-      class="max-w-sm space-y-4">
+<form id="import-formular" method="post" enctype="multipart/form-data" class="max-w-sm space-y-4">
   {% csrf_token %}
   {% include "includes/form_fields.html" %}
   <button type="submit" class="rounded-md bg-brand-dark px-4 py-2 text-sm font-medium text-white hover:bg-brand-dark/90">
     Hochladen &amp; prüfen
   </button>
   <div id="import-fortschritt" hidden class="space-y-1">
-    <progress class="h-2 w-full accent-brand-dark" value="0" max="100"></progress>
+    <div class="h-2.5 w-full overflow-hidden rounded-full bg-slate-200">
+      <div data-fortschritt-balken class="h-full w-0 rounded-full bg-brand-dark transition-[width]"></div>
+    </div>
     <p class="text-xs text-slate-500">
       Wird hochgeladen … <span data-fortschritt-text>0 %</span>
     </p>

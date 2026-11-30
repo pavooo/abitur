@@ -1,55 +1,49 @@
-// Fortschrittsanzeige beim Hochladen eines Import-Pakets: htmx verwendet für Formulare
-// mit Datei-Upload intern XHR und feuert dabei "htmx:xhr:progress" mit Byte-Ständen
-// (siehe htmx-Doku zu Datei-Uploads) – hier nur in eine sichtbare Leiste übersetzt,
-// sonst sieht man bei den teils über 30 MB großen Paketen außer dem Tab-Indikator
-// nichts vom Hochladen (siehe Vorfall).
-document.addEventListener("htmx:beforeRequest", (ev) => {
-  if (ev.target.id !== "import-formular") {
+// Fortschrittsanzeige beim Hochladen eines Import-Pakets (teils über 30 MB groß –
+// ohne das hier sieht man beim Hochladen außer dem Tab-Indikator nichts, siehe
+// Vorfall). Bewusst mit XMLHttpRequest statt htmx: htmx verlangt für eine komplette
+// Seitenantwort (hier rendert die View direkt die Vorschau- bzw. bei Fehlern wieder
+// die Formularseite) einen Austausch des <body>-Elements per "outerHTML" – das
+// Ersetzen des echten document.body ist browserübergreifend nicht zuverlässig und
+// führte zu einer leeren Seite (siehe Vorfall). Die einfache, robuste Alternative:
+// die komplette Antwort-Seite nach Abschluss per document.write() einsetzen, wie es
+// auch eine normale (nicht per JS abgefangene) Formular-Übermittlung ergäbe.
+document.addEventListener("submit", (ev) => {
+  const formular = ev.target.closest("#import-formular");
+  if (!formular) {
     return;
   }
-  const leiste = document.getElementById("import-fortschritt");
-  if (leiste) {
-    leiste.hidden = false;
-  }
-  const knopf = ev.target.querySelector('button[type="submit"]');
-  if (knopf) {
-    knopf.disabled = true;
-  }
-});
+  ev.preventDefault();
 
-document.addEventListener("htmx:xhr:progress", (ev) => {
-  if (ev.target.id !== "import-formular" || !ev.detail.lengthComputable) {
-    return;
-  }
-  const prozent = Math.round((ev.detail.loaded / ev.detail.total) * 100);
   const leiste = document.getElementById("import-fortschritt");
-  if (!leiste) {
-    return;
-  }
-  leiste.querySelector("progress").value = prozent;
-  leiste.querySelector("[data-fortschritt-text]").textContent = `${prozent} %`;
-});
+  const balken = leiste.querySelector("[data-fortschritt-balken]");
+  const text = leiste.querySelector("[data-fortschritt-text]");
+  const knopf = formular.querySelector('button[type="submit"]');
 
-document.addEventListener("htmx:responseError", (ev) => {
-  if (ev.target.id !== "import-formular") {
-    return;
-  }
-  const knopf = ev.target.querySelector('button[type="submit"]');
-  if (knopf) {
-    knopf.disabled = false;
-  }
-});
+  leiste.hidden = false;
+  knopf.disabled = true;
 
-document.addEventListener("htmx:sendError", (ev) => {
-  if (ev.target.id !== "import-formular") {
-    return;
-  }
-  const leiste = document.getElementById("import-fortschritt");
-  if (leiste) {
+  const xhr = new XMLHttpRequest();
+  xhr.open("POST", formular.action);
+
+  xhr.upload.addEventListener("progress", (fortschritt) => {
+    if (!fortschritt.lengthComputable) {
+      return;
+    }
+    const prozent = Math.round((fortschritt.loaded / fortschritt.total) * 100);
+    balken.style.width = `${prozent}%`;
+    text.textContent = `${prozent} %`;
+  });
+
+  xhr.addEventListener("load", () => {
+    document.open();
+    document.write(xhr.responseText);
+    document.close();
+  });
+
+  xhr.addEventListener("error", () => {
     leiste.hidden = true;
-  }
-  const knopf = ev.target.querySelector('button[type="submit"]');
-  if (knopf) {
     knopf.disabled = false;
-  }
+  });
+
+  xhr.send(new FormData(formular));
 });
